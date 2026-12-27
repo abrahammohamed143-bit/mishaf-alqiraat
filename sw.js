@@ -1,6 +1,6 @@
 /* كاش التطبيق: القشرة أولًا، والبيانات عند أول طلب لكل ملف. */
-const CACHE = 'mishaf-v4';
-const SHELL = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest', 'data/catalog.json'];
+const CACHE = 'mishaf-v5';
+const SHELL = ['./', 'index.html', 'app.js?v=5', 'styles.css', 'manifest.webmanifest', 'data/catalog.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
