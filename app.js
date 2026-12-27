@@ -322,7 +322,7 @@ function playerBarHTML() {
       <button class="ghost" data-p="mode" data-mode="surah" style="font-size:.78rem">السورة</button>` : ''}
       <input type="range" data-p="seek" min="0" max="100" value="0" style="flex:1">
     </div>
-    <div class="muted" style="font-size:.72rem;margin-top:6px">التلاوة تحتاج إنترنت؛ النص والطبقات الأخرى تعمل بلا نت.</div>
+    <div class="muted" style="font-size:.72rem;margin-top:6px">${rec.perAyah ? 'الإبراز آيةً آية أثناء التلاوة، مع تمرير النص إلى الآية الحالية. لا يتوفر في هذا المصدر توقيت كلمة بكلمة، فلا نُبرز الكلمات.' : 'هذه التلاوة سورة كاملة، ولا توقيتات آيات منشورة لها، فلا نُبرز آية أثناءها. اختر قارئًا مكتوب عليه «آية آية» للإبراز.'}<br>التلاوة تحتاج إنترنت؛ النص والطبقات الأخرى تعمل بلا نت.</div>
   </div>`;
 }
 
