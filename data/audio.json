@@ -1,0 +1,458 @@
+{
+ "قالون عن نافع": [
+  {
+   "reciter": "أحمد الطرابلسي",
+   "server": "https://cdn.mp3quran.net/audio/ahmad-tarabulsi/r1/",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "mp3quran"
+  },
+  {
+   "reciter": "أحمد خضر الطرابلسي",
+   "server": "https://server10.mp3quran.net/trablsi",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Qalon-A-n-Nafi",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "إبراهيم كشيدان",
+   "server": "https://server16.mp3quran.net/i_kshidan/Rewayat-Qalon-A-n-Nafi",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "ورش عن نافع": [
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Warsh-A-n-Nafi-Men-Tariq-Alazraq",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "إبراهيم الدوسري",
+   "server": "https://cdn.mp3quran.net/audio/ibrahim-dosari/r1/",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "mp3quran"
+  },
+  {
+   "reciter": "العيون الكوشي",
+   "server": "https://server11.mp3quran.net/koshi",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "البزي عن ابن كثير": [
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Albizi-A-n-Ibn-Katheer",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "عكاشة كميني",
+   "server": "https://server16.mp3quran.net/okasha/Rewayat-Albizi-A-n-Ibn-Katheer",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "محمد عبد الحكيم",
+   "server": "https://files.quranpedia.net/recitations/268/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "محمد عبدالحكيم سعيد العبدالله",
+   "server": "https://cdn.mp3quran.net/audio/muhammad-abdullah/r1/",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "mp3quran"
+  }
+ ],
+ "قنبل عن ابن كثير": [
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Qunbol-A-n-Ibn-Katheer",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "محمد عبد الحكيم",
+   "server": "https://files.quranpedia.net/recitations/269/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "محمد عبدالحكيم سعيد العبدالله",
+   "server": "https://server9.mp3quran.net/abdullah",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "الدوري عن أبو عمرو": [
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Aldori-A-n-Abi-Amr",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "الفاتح محمد الزبير",
+   "server": "https://server6.mp3quran.net/fateh",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "صابر عبدالحكم",
+   "server": "https://server16.mp3quran.net/The-ten-readings/Rewayat-Aldori-A-n-Abi-Amr-madd/Sabdulhakam",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "السوسي عن أبو عمرو": [
+  {
+   "reciter": "عبد الرشيد صوفي",
+   "server": "https://files.quranpedia.net/recitations/272/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "عبدالرشيد صوفي",
+   "server": "https://server16.mp3quran.net/soufi/Rewayat-Assosi-A-n-Abi-Amr",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Assosi-A-n-Abi-Amr",
+   "surahs": 19,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "هشام عن ابن عامر": [
+  {
+   "reciter": "مفتاح محمد السلطني",
+   "server": "https://files.quranpedia.net/recitations/273/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Hesham-A-n-Abi-A-mer",
+   "surahs": 27,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "ابن ذكوان عن ابن عامر": [
+  {
+   "reciter": "مفتاح السلطني",
+   "server": "https://server14.mp3quran.net/muftah_sultany/Rewayat_Ibn-Thakwan-A-n-Ibn-Amer",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "مفتاح محمد السلطني",
+   "server": "https://files.quranpedia.net/recitations/274/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Ibn-Thakwan-A-n-Ibn-Amer",
+   "surahs": 33,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "شعبة عن عاصم": [
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Sho-bah-A-n-Asim",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "صابر عبدالحكم",
+   "server": "https://cdn.mp3quran.net/audio/saber-abdulhakam/r7/",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "mp3quran"
+  },
+  {
+   "reciter": "عبد الحكيم عبد اللطيف",
+   "server": "https://files.quranpedia.net/recitations/276/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "عبد الرشيد صوفي",
+   "server": "https://files.quranpedia.net/recitations/275/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "علي بن عبدالرحمن الحذيفي",
+   "server": "https://server9.mp3quran.net/hthfi/Rewayat-Sho-bah-A-n-Asim",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "حفص عن عاصم": [
+  {
+   "reciter": "أحمد الحواشي",
+   "server": "https://server11.mp3quran.net/hawashi",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد السويلم",
+   "server": "https://server14.mp3quran.net/swlim/Rewayat-Hafs-A-n-Assem",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد الطرابلسي",
+   "server": "https://server10.mp3quran.net/trabulsi",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "خلف عن حمزة": [
+  {
+   "reciter": "عبد الرشيد صوفي",
+   "server": "https://files.quranpedia.net/recitations/277/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "عبدالرشيد صوفي",
+   "server": "https://server16.mp3quran.net/soufi/Rewayat-Khalaf-A-n-Hamzah",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Khalaf-A-n-Hamzah",
+   "surahs": 6,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "خلاد عن حمزة": [
+  {
+   "reciter": "مفتاح محمد السلطني",
+   "server": "https://files.quranpedia.net/recitations/278/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  }
+ ],
+ "أبو الحارث عن الكسائي": [
+  {
+   "reciter": "عبد الرشيد صوفي",
+   "server": "https://files.quranpedia.net/recitations/279/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  }
+ ],
+ "الدوري عن الكسائي": [
+  {
+   "reciter": "عبد الرشيد صوفي",
+   "server": "https://files.quranpedia.net/recitations/280/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "محمد عبد الحكيم سعيد",
+   "server": "https://files.quranpedia.net/recitations/281/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "محمد عبدالحكيم سعيد العبدالله",
+   "server": "https://server9.mp3quran.net/abdullah/Rewayat-AlDorai-A-n-Al-Kisa-ai",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "محمود الشيمي",
+   "server": "https://server10.mp3quran.net/sheimy",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "ابن وردان عن أبو جعفر": [
+  {
+   "reciter": "مفتاح محمد السلطني",
+   "server": "https://files.quranpedia.net/recitations/282/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  }
+ ],
+ "ابن جمّاز عن أبو جعفر": [
+  {
+   "reciter": "مفتاح محمد السلطني",
+   "server": "https://files.quranpedia.net/recitations/283/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد ديبان",
+   "server": "https://server16.mp3quran.net/deban/Rewayat-Ibn-Jammaz-A-n-Abi-Ja-far",
+   "surahs": 11,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  }
+ ],
+ "رويس عن يعقوب": [
+  {
+   "reciter": "مفتاح محمد السلطني",
+   "server": "https://files.quranpedia.net/recitations/285/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "ياسر المزروعي",
+   "server": "https://files.quranpedia.net/recitations/284/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد عيسى المعصراوي",
+   "server": "https://cdn.mp3quran.net/audio/ahmad-masarawi/r2/",
+   "surahs": 64,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "mp3quran"
+  }
+ ],
+ "روح عن يعقوب": [
+  {
+   "reciter": "ياسر المزروعي",
+   "server": "https://server9.mp3quran.net/mzroyee",
+   "surahs": 114,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "quranpedia"
+  },
+  {
+   "reciter": "أحمد عيسى المعصراوي",
+   "server": "https://cdn.mp3quran.net/audio/ahmad-masarawi/r2/",
+   "surahs": 64,
+   "perSurah": true,
+   "perAyah": false,
+   "source": "mp3quran"
+  }
+ ],
+ "إسحاق عن خلف": [
+  {
+   "reciter": "مفتاح محمد السلطني",
+   "server": "https://files.quranpedia.net/recitations/287/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  }
+ ],
+ "إدريس عن خلف": [
+  {
+   "reciter": "مفتاح محمد السلطني",
+   "server": "https://files.quranpedia.net/recitations/288/",
+   "surahs": 114,
+   "perSurah": false,
+   "perAyah": true,
+   "source": "quranpedia"
+  }
+ ]
+}

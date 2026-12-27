@@ -200,6 +200,171 @@ function gregDate() {
   try { return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); } catch (e) { return ''; }
 }
 
+
+/* ============================ الصوت ============================ */
+const A = new Audio();
+A.preload = 'none';
+let audioState = { riwaya: null, surah: null, mode: 'surah', ayah: 1, reciter: null, playing: false };
+let audioTick = null;
+
+function pad3(n) { return String(n).padStart(3, '0'); }
+function recitersFor(label) {
+  const list = (S.audio || {})[label] || [];
+  return list.filter((r) => r.perSurah || r.perAyah);
+}
+function chosenReciter(label) {
+  const list = recitersFor(label);
+  if (!list.length) return null;
+  const saved = LS.get('reciter:' + label, null);
+  return list.find((r) => r.reciter === saved) || list[0];
+}
+function audioUrl(rec, mode, s, a) {
+  const base = rec.server.replace(/\/+$/, '');
+  return mode === 'ayah' ? base + '/' + pad3(s) + pad3(a) + '.mp3' : base + '/' + pad3(s) + '.mp3';
+}
+function online() { return navigator.onLine !== false; }
+function posKey() { return 'pos:' + audioState.riwaya + ':' + audioState.surah; }
+function savePos() {
+  if (!audioState.riwaya || !audioState.surah) return;
+  LS.set(posKey(), { mode: audioState.mode, ayah: audioState.ayah, time: A.currentTime || 0, reciter: audioState.reciter && audioState.reciter.reciter });
+}
+function loadPos(riwaya, surah) {
+  return LS.get('pos:' + riwaya + ':' + surah, null);
+}
+
+function stopAudio() {
+  try { A.pause(); } catch (e) {}
+  A.removeAttribute('src'); A.load();
+  audioState.playing = false;
+  clearInterval(audioTick); audioTick = null;
+  document.querySelectorAll('.ayah.playing').forEach((x) => x.classList.remove('playing'));
+  updatePlayerBar();
+}
+
+function playAt(riwayaLabel, surah, ayah, mode, reciter) {
+  if (!online()) { showToast('التلاوة تحتاج اتصالًا بالإنترنت. النص والتفسير يعملان بلا نت.'); return; }
+  const rec = reciter || chosenReciter(riwayaLabel);
+  if (!rec) { showToast('لا يوجد تسجيل موثّق لهذه الرواية.'); return; }
+  if (mode === 'ayah' && !rec.perAyah) mode = 'surah';
+  audioState = Object.assign(audioState, { riwaya: riwayaLabel, surah, ayah, mode, reciter: rec });
+  A.src = audioUrl(rec, mode, surah, ayah);
+  A.play().then(() => { audioState.playing = true; updatePlayerBar(); }).catch(() => showToast('تعذّر تشغيل التلاوة.'));
+  if (!audioTick) audioTick = setInterval(updatePlayerBar, 500);
+  highlightAyah();
+  LS.set('reciter:' + riwayaLabel, rec.reciter);
+}
+function highlightAyah() {
+  document.querySelectorAll('.ayah.playing').forEach((x) => x.classList.remove('playing'));
+  if (audioState.mode === 'ayah') {
+    const el = document.querySelector('.ayah[data-a="' + audioState.ayah + '"]');
+    if (el) { el.classList.add('playing'); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
+}
+A.addEventListener('ended', () => {
+  if (audioState.mode === 'ayah') {
+    const surah = currentSurahData();
+    const max = surah ? surah.ayahs.length : 0;
+    if (audioState.ayah < max) { audioState.ayah += 1; playAt(audioState.riwaya, audioState.surah, audioState.ayah, 'ayah', audioState.reciter); }
+    else { stopAudio(); }
+  } else { stopAudio(); }
+});
+function currentSurahData() {
+  const q = S.quran[S.riwaya && S.riwaya.key];
+  return q ? q.surahs.find((x) => x.n === S.surah) : null;
+}
+function fmtSec(t) {
+  t = Math.max(0, Math.floor(t || 0));
+  const m = Math.floor(t / 60), s = t % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+function updatePlayerBar() {
+  const bar = document.getElementById('player');
+  if (!bar) return;
+  const play = bar.querySelector('[data-p="toggle"]');
+  if (play) play.textContent = A.paused ? '▶' : '⏸';
+  const seek = bar.querySelector('[data-p="seek"]');
+  if (seek && A.duration) { seek.max = Math.floor(A.duration); seek.value = Math.floor(A.currentTime); }
+  const t = bar.querySelector('[data-p="time"]');
+  if (t) t.textContent = fmtSec(A.currentTime) + ' / ' + (A.duration ? fmtSec(A.duration) : '—');
+  const now = bar.querySelector('[data-p="now"]');
+  if (now) now.textContent = audioState.mode === 'ayah' ? ('الآية ' + audioState.ayah) : 'السورة كاملة';
+  savePosThrottled();
+}
+let lastSave = 0;
+function savePosThrottled() {
+  const now = Date.now();
+  if (now - lastSave > 3000) { lastSave = now; savePos(); }
+}
+function showToast(msg) {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function playerBarHTML() {
+  const rec = chosenReciter(S.riwaya.rawisKey);
+  if (!rec) return `<div class="note">لا يوجد تسجيل صوتي موثّق لهذه الرواية في المصادر المتاحة، ولا نستبدله بتلاوة رواية أخرى.</div>`;
+  const canAyah = rec.perAyah;
+  return `<div class="card" id="player">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div><b>التلاوة</b> <span class="muted" data-p="now">${audioState.mode === 'ayah' ? 'الآية ' + audioState.ayah : 'السورة كاملة'}</span></div>
+      <span class="muted" style="font-size:.78rem" data-p="time">0:00 / —</span>
+    </div>
+    <div class="muted" style="font-size:.8rem;margin:2px 0 6px">${rec.reciter} — ${rec.perAyah ? 'آية آية' : 'سورة سورة'} · ${rec.surahs} سورة · عبر ${rec.source === 'mp3quran' ? 'mp3quran.net' : 'الموسوعة القرآنية'}</div>
+    ${recitersFor(S.riwaya.rawisKey).length > 1 ? `<label class="field" style="margin-bottom:8px">القارئ
+      <select data-p="reciter">${recitersFor(S.riwaya.rawisKey).map((r) => `<option value="${r.reciter}" ${r.reciter === rec.reciter ? 'selected' : ''}>${r.reciter} — ${r.perAyah ? 'آية آية' : 'سورة سورة'} (${r.surahs} سورة)</option>`).join('')}</select>
+    </label>` : ''}
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="primary" data-p="toggle" style="min-width:52px">▶</button>
+      <button class="ghost" data-p="stop">■</button>
+      ${canAyah ? `<button class="ghost" data-p="mode" data-mode="ayah" style="font-size:.78rem">آية آية</button>
+      <button class="ghost" data-p="mode" data-mode="surah" style="font-size:.78rem">السورة</button>` : ''}
+      <input type="range" data-p="seek" min="0" max="100" value="0" style="flex:1">
+    </div>
+    <div class="muted" style="font-size:.72rem;margin-top:6px">التلاوة تحتاج إنترنت؛ النص والطبقات الأخرى تعمل بلا نت.</div>
+  </div>`;
+}
+
+function bindPlayer(root) {
+  const bar = root.querySelector('#player');
+  if (!bar) return;
+  bar.querySelector('[data-p="toggle"]').addEventListener('click', () => {
+    if (!A.src) { playAt(S.riwaya.rawisKey, S.surah || 1, audioState.ayah || 1, audioState.mode || 'surah'); return; }
+    if (A.paused) { A.play().then(() => updatePlayerBar()).catch(() => showToast('تعذّر التشغيل.')); }
+    else { A.pause(); savePos(); }
+    updatePlayerBar();
+  });
+  bar.querySelector('[data-p="stop"]').addEventListener('click', stopAudio);
+  bar.querySelector('[data-p="seek"]').addEventListener('input', (e) => { A.currentTime = Number(e.target.value); });
+  bar.querySelectorAll('[data-p="mode"]').forEach((b) => b.addEventListener('click', () => {
+    playAt(S.riwaya.rawisKey, S.surah || 1, audioState.ayah || 1, b.dataset.mode);
+  }));
+  const sel = bar.querySelector('[data-p="reciter"]');
+  if (sel) sel.addEventListener('change', () => {
+    const list = recitersFor(S.riwaya.rawisKey);
+    const r = list.find((x) => x.reciter === sel.value);
+    LS.set('reciter:' + S.riwaya.rawisKey, sel.value);
+    stopAudio();
+    render(S.view, { skipPush: true });
+    if (r) setTimeout(() => playAt(S.riwaya.rawisKey, S.surah || 1, audioState.ayah || 1, audioState.mode || 'surah', r), 100);
+  });
+}
+
+/* ============================ الملاحظات ============================ */
+function notesAll() { return LS.get('notes', []); }
+function noteFor(riwaya, surah, ayah) {
+  return notesAll().find((n) => n.riwaya === riwaya && n.surah === surah && n.ayah === ayah);
+}
+function saveNote(riwaya, surah, ayah, text) {
+  const all = notesAll();
+  const i = all.findIndex((n) => n.riwaya === riwaya && n.surah === surah && n.ayah === ayah);
+  if (!text.trim()) { if (i >= 0) all.splice(i, 1); }
+  else if (i >= 0) { all[i].text = text; all[i].ts = Date.now(); }
+  else all.push({ riwaya, surah, ayah, text, ts: Date.now() });
+  LS.set('notes', all);
+}
+
 /* ============================ التنقل ============================ */
 function setTitle(t) { titleEl.textContent = t; }
 function showBack(show) { backBtn.classList.toggle('hidden', !show); }
@@ -230,7 +395,7 @@ function render(view, opts) {
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
-    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources,
+    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes,
   }[view];
   if (!f) return;
   f(opts || {});
@@ -260,6 +425,7 @@ function viewHome() {
       <button class="tile" data-go="prayer"><b>☾</b>مواقيت الصلاة</button>
       <button class="tile" data-go="adhkar"><b>❁</b>الأذكار</button>
       <button class="tile" data-go="tasbih"><b>◎</b>التسبيح</button>
+      <button class="tile" data-go="notes"><b>✎</b>ملاحظاتي</button>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>عن التطبيق</h2>
@@ -322,7 +488,8 @@ function viewRiwaya() {
         <button data-t="tahrirat">التحريرات</button>
       </div>
       <div id="rtab"></div>
-    </div>`;
+    </div>
+    ${playerBarHTML()}`;
   const tabEl = appEl.querySelector('#rtab');
   const buttons = appEl.querySelectorAll('.tabs button');
   buttons.forEach((b) => b.addEventListener('click', () => {
@@ -330,6 +497,7 @@ function viewRiwaya() {
     riwayaTab(b.dataset.t, tabEl);
   }));
   riwayaTab('text', tabEl);
+  bindPlayer(appEl);
 }
 
 async function riwayaTab(tab, el) {
@@ -423,7 +591,12 @@ async function viewReader() {
   const q = await loadQuran(r.key);
   const surah = q.surahs.find((s) => s.n === sn);
   setTitle(surah.name + ' — ' + r.name);
+  const pos = loadPos(r.rawisKey, sn);
+  const rec = chosenReciter(r.rawisKey);
+  audioState = { riwaya: r.rawisKey, surah: sn, mode: pos ? pos.mode : (rec && rec.perAyah ? 'ayah' : 'surah'), ayah: pos ? pos.ayah : 1, reciter: rec, playing: false };
   appEl.innerHTML = `
+    ${playerBarHTML()}
+    ${pos ? `<div class="muted" style="font-size:.78rem;margin:-4px 0 8px">آخر موضع: ${pos.mode === 'ayah' ? 'الآية ' + pos.ayah : 'السورة'} · <button class="ghost" id="resume" style="padding:2px 8px;font-size:.75rem">متابعة</button></div>` : ''}
     ${sn !== 1 && sn !== 9 ? `<div class="bismillah">${q.bismillah}</div>` : ''}
     ${surah.ayahs.map((a) => `
       <div class="ayah" data-a="${a.n}">
@@ -433,12 +606,25 @@ async function viewReader() {
           <button data-layer="irab" data-a="${a.n}">الإعراب</button>
           <button data-layer="similar" data-a="${a.n}">المتشابهات</button>
           <button data-layer="farsh" data-a="${a.n}">القراءات</button>
+          <button data-play="${a.n}">▶ تلاوة</button>
+          <button data-layer="note" data-a="${a.n}">✎ ملاحظة</button>
         </div>
       </div>`).join('')}`;
   appEl.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
     openSheet(Number(b.dataset.a), b.dataset.layer);
   }));
+  appEl.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    playAt(r.rawisKey, sn, Number(b.dataset.play), 'ayah');
+  }));
+  const rb = appEl.querySelector('#resume');
+  if (rb) rb.addEventListener('click', () => {
+    playAt(r.rawisKey, sn, pos.ayah, pos.mode);
+    setTimeout(() => { if (pos.time) A.currentTime = pos.time; }, 700);
+  });
+  bindPlayer(appEl);
+  if (audioState.playing) updatePlayerBar();
 }
 
 function hafsNumber(ayah) {
@@ -456,7 +642,7 @@ async function openSheet(ayahNum, layer) {
   const body = $('#sheetBody');
   body.innerHTML = '<div class="spinner">…</div>';
   $('#sheet').classList.remove('hidden');
-  const tabs = [['ayah', 'نص الآية'], ['tafsir', 'التفسير الميسر'], ['irab', 'الإعراب'], ['similar', 'المتشابهات'], ['farsh', 'القراءات']];
+  const tabs = [['ayah', 'نص الآية'], ['tafsir', 'التفسير الميسر'], ['irab', 'الإعراب'], ['similar', 'المتشابهات'], ['farsh', 'القراءات'], ['note', 'ملاحظة']];
   body.innerHTML = `<div class="tabs">${tabs.map((t) => `<button data-l="${t[0]}" class="${t[0] === layer ? 'active' : ''}">${t[1]}</button>`).join('')}</div><div id="layerBox"></div>`;
   body.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => {
     body.querySelectorAll('[data-l]').forEach((x) => x.classList.remove('active'));
@@ -471,6 +657,23 @@ async function showLayer(layer, sn, ayah, hn) {
   if (layer === 'ayah') {
     box.innerHTML = `<div class="quote txt" style="font-size:1.35rem;line-height:2.1">${ayah.t}</div>
       <div class="muted" style="margin-top:8px">${S.riwaya.name} · ${S.riwaya.qiraa}</div>`;
+    return;
+  }
+  if (layer === 'note') {
+    const hn2 = hn;
+    const existing = noteFor(S.riwaya.rawisKey, sn, ayah.n) || noteFor(S.riwaya.rawisKey, sn, hn2);
+    box.innerHTML = `<div class="muted" style="font-size:.8rem;margin-bottom:6px">${S.riwaya.name} · ${surahLabel(sn)} · الآية ${ayah.n}</div>
+      <textarea id="noteText" rows="5" style="width:100%;font-family:inherit;font-size:.95rem;padding:10px;border:1px solid var(--line);border-radius:10px">${existing ? existing.text.replace(/</g,'&lt;') : ''}</textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="primary" id="noteSave">حفظ</button>
+        ${existing ? '<button class="ghost" id="noteDel">حذف</button>' : ''}
+      </div>`;
+    box.querySelector('#noteSave').addEventListener('click', () => {
+      saveNote(S.riwaya.rawisKey, sn, ayah.n, box.querySelector('#noteText').value);
+      showToast('تم حفظ الملاحظة');
+    });
+    const del = box.querySelector('#noteDel');
+    if (del) del.addEventListener('click', () => { saveNote(S.riwaya.rawisKey, sn, ayah.n, ''); showToast('تم حذف الملاحظة'); box.querySelector('#noteText').value = ''; });
     return;
   }
   if (hn == null) { box.innerHTML = '<div class="note">لا يوجد مقابل لهذه الآية في ترقيم حفص، فلا يمكن ربطها بهذه الطبقة.</div>'; return; }
@@ -659,6 +862,40 @@ function viewTasbih() {
   }));
 }
 
+
+/* ============================ ملاحظاتي ============================ */
+function viewNotes() {
+  setTitle('ملاحظاتي');
+  const all = notesAll().slice().sort((a, b) => b.ts - a.ts);
+  if (!all.length) {
+    appEl.innerHTML = `<div class="note">لا توجد ملاحظات بعد. افتح آية من أي رواية ثم «✎ ملاحظة».</div>`;
+    return;
+  }
+  appEl.innerHTML = all.map((n) => {
+    const r = S.riwayaByKey && S.riwayaByKey[n.riwaya];
+    return `<div class="card">
+      <div class="muted" style="font-size:.78rem">${n.riwaya} · ${surahLabel(n.surah)} · الآية ${n.ayah}</div>
+      <div style="white-space:pre-wrap;margin-top:6px">${n.text.replace(/</g,'&lt;')}</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="ghost" data-jump="${n.riwaya}|${n.surah}">فتح الآية</button>
+        <button class="ghost" data-delnote="${n.riwaya}|${n.surah}|${n.ayah}">حذف</button>
+      </div>
+    </div>`;
+  }).join('');
+  appEl.querySelectorAll('[data-delnote]').forEach((b) => b.addEventListener('click', () => {
+    const [r, s, a] = b.dataset.delnote.split('|');
+    saveNote(r, Number(s), Number(a), '');
+    render('notes', { skipPush: true });
+  }));
+  appEl.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
+    const [rlabel, s] = b.dataset.jump.split('|');
+    const info = (S.riwayaByKey || {})[rlabel];
+    if (!info) { showToast('الرواية غير متاحة'); return; }
+    S.riwaya = info; S.surah = Number(s);
+    nav('reader');
+  }));
+}
+
 /* ============================ المصادر ============================ */
 function viewSources() {
   setTitle('المصادر');
@@ -678,6 +915,18 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 /* ============================ البدء ============================ */
 (async function boot() {
   try { S.catalog = await getJSON('data/catalog.json'); } catch (e) {}
+  try { S.audio = await getJSON('data/audio.json'); } catch (e) { S.audio = {}; }
+  S.riwayaByKey = {};
+  if (S.catalog) {
+    S.catalog.qiraat.forEach((q) => q.rawis.forEach((r) => {
+      S.riwayaByKey[r.name + ' عن ' + q.short_name] = {
+        key: r.has_text ? mushafKeyFor(r.mushaf_key) : null,
+        name: r.name + ' عن ' + q.short_name,
+        rawisKey: r.name + ' عن ' + q.short_name,
+        hasText: r.has_text, qiraa: q.short_name,
+      };
+    }));
+  }
   render('home');
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
