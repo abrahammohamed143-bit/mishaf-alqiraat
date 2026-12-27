@@ -246,6 +246,7 @@ function playAt(riwayaLabel, surah, ayah, mode, reciter) {
   const rec = reciter || chosenReciter(riwayaLabel);
   if (!rec) { showToast('لا يوجد تسجيل موثّق لهذه الرواية.'); return; }
   if (mode === 'ayah' && !rec.perAyah) mode = 'surah';
+  if (mode === 'surah' && !rec.perSurah) mode = 'ayah';
   audioState = Object.assign(audioState, { riwaya: riwayaLabel, surah, ayah, mode, reciter: rec });
   A.src = audioUrl(rec, mode, surah, ayah);
   A.play().then(() => { audioState.playing = true; updatePlayerBar(); }).catch(() => showToast('تعذّر تشغيل التلاوة.'));
@@ -318,8 +319,8 @@ function playerBarHTML() {
     <div style="display:flex;gap:8px;align-items:center">
       <button class="primary" data-p="toggle" style="min-width:52px">▶</button>
       <button class="ghost" data-p="stop">■</button>
-      ${canAyah ? `<button class="ghost" data-p="mode" data-mode="ayah" style="font-size:.78rem">آية آية</button>
-      <button class="ghost" data-p="mode" data-mode="surah" style="font-size:.78rem">السورة</button>` : ''}
+      ${canAyah && rec.perSurah ? `<button class="ghost" data-p="mode" data-mode="ayah" style="font-size:.78rem">آية آية</button>
+      <button class="ghost" data-p="mode" data-mode="surah" style="font-size:.78rem">السورة</button>` : `<span class="muted" style="font-size:.75rem">${canAyah ? 'آية آية' : 'السورة كاملة'}</span>`}
       <input type="range" data-p="seek" min="0" max="100" value="0" style="flex:1">
     </div>
     <div class="muted" style="font-size:.72rem;margin-top:6px">${rec.perAyah ? 'الإبراز آيةً آية أثناء التلاوة، مع تمرير النص إلى الآية الحالية. لا يتوفر في هذا المصدر توقيت كلمة بكلمة، فلا نُبرز الكلمات.' : 'هذه التلاوة سورة كاملة، ولا توقيتات آيات منشورة لها، فلا نُبرز آية أثناءها. اختر قارئًا مكتوب عليه «آية آية» للإبراز.'}<br>التلاوة تحتاج إنترنت؛ النص والطبقات الأخرى تعمل بلا نت.</div>
@@ -710,7 +711,8 @@ async function viewReader() {
   setTitle(surah.name + ' — ' + r.name);
   const pos = loadPos(r.rawisKey, sn);
   const rec = chosenReciter(r.rawisKey);
-  audioState = { riwaya: r.rawisKey, surah: sn, mode: pos ? pos.mode : (rec && rec.perAyah ? 'ayah' : 'surah'), ayah: pos ? pos.ayah : 1, reciter: rec, playing: false };
+  const defMode = rec && rec.perAyah ? 'ayah' : 'surah';
+  audioState = { riwaya: r.rawisKey, surah: sn, mode: pos ? pos.mode : defMode, ayah: pos ? pos.ayah : 1, reciter: rec, playing: false };
   appEl.innerHTML = `
     ${playerBarHTML()}
     ${pos ? `<div class="muted" style="font-size:.78rem;margin:-4px 0 8px">آخر موضع: ${pos.mode === 'ayah' ? 'الآية ' + pos.ayah : 'السورة'} · <button class="ghost" id="resume" style="padding:2px 8px;font-size:.75rem">متابعة</button></div>` : ''}
