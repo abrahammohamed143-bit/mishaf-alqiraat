@@ -1,0 +1,685 @@
+'use strict';
+/* مصحف القراءات العشر — تطبيق ساكن، يعمل بلا إنترنت بعد أول تحميل.
+   كل نص قرآني أو قراءة أو تفسير أو إعراب أو متشابه هنا مأخوذ كما هو من مصدره المنشور،
+   ولا يُولَّد نص ولا يُعاد كتابته. */
+
+const $ = (s) => document.querySelector(s);
+const appEl = $('#app');
+const titleEl = $('#title');
+const backBtn = $('#backBtn');
+
+const S = {
+  catalog: null,
+  tab: 'home',
+  riwaya: null,       // {key, name, qiraa, rawis, hasText}
+  surah: null,
+  stack: [],
+  quran: {},          // key -> data
+  cache: {},          // url -> json
+};
+
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('mishaf:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('mishaf:' + k, JSON.stringify(v)); } catch (e) {} },
+};
+
+async function getJSON(url) {
+  if (S.cache[url]) return S.cache[url];
+  const r = await fetch(url, { cache: 'force-cache' });
+  if (!r.ok) throw new Error('تعذّر تحميل ' + url);
+  const j = await r.json();
+  S.cache[url] = j;
+  return j;
+}
+
+/* ============================ مواقيت الصلاة ============================ */
+const DEG = Math.PI / 180;
+const dsin = (d) => Math.sin(d * DEG), dcos = (d) => Math.cos(d * DEG), dtan = (d) => Math.tan(d * DEG);
+const dasin = (x) => Math.asin(x) / DEG, dacos = (x) => Math.acos(x) / DEG;
+const datan2 = (y, x) => Math.atan2(y, x) / DEG, dacot = (x) => Math.atan(1 / x) / DEG;
+const fixAngle = (a) => { a = a - 360 * Math.floor(a / 360); return a < 0 ? a + 360 : a; };
+const fixHour = (a) => { a = a - 24 * Math.floor(a / 24); return a < 0 ? a + 24 : a; };
+
+function julian(y, m, d) {
+  if (m <= 2) { y -= 1; m += 12; }
+  const A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4);
+  return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
+}
+function sunPosition(jd) {
+  const D = jd - 2451545.0;
+  const g = fixAngle(357.529 + 0.98560028 * D);
+  const q = fixAngle(280.459 + 0.98564736 * D);
+  const L = fixAngle(q + 1.915 * dsin(g) + 0.020 * dsin(2 * g));
+  const e = 23.439 - 0.00000036 * D;
+  const RA = datan2(dcos(e) * dsin(L), dcos(L)) / 15;
+  return { decl: dasin(dsin(e) * dsin(L)), eqt: q / 15 - fixHour(RA) };
+}
+function midDay(jd, t) { return fixHour(12 - sunPosition(jd + t).eqt); }
+function sunAngleTime(jd, lat, angle, t, dir) {
+  const decl = sunPosition(jd + t).decl, noon = midDay(jd, t);
+  const v = (-dsin(angle) - dsin(decl) * dsin(lat)) / (dcos(decl) * dcos(lat));
+  if (v > 1 || v < -1) return NaN;
+  const dt = dacos(v) / 15;
+  return noon + (dir === 'ccw' ? -dt : dt);
+}
+function asrTime(jd, lat, factor, t) {
+  const decl = sunPosition(jd + t).decl;
+  return sunAngleTime(jd, lat, -dacot(factor + dtan(Math.abs(lat - decl))), t, 'cw');
+}
+
+const METHODS = {
+  egypt:     { name: 'الهيئة المصرية العامة للمساحة', fajr: 19.5, isha: 17.5 },
+  makkah:    { name: 'أم القرى (مكة المكرمة)', fajr: 18.5, ishaMin: 90 },
+  mwl:       { name: 'رابطة العالم الإسلامي', fajr: 18, isha: 17 },
+  isna:      { name: 'أمريكا الشمالية (ISNA)', fajr: 15, isha: 15 },
+  karachi:   { name: 'جامعة العلوم الإسلامية بكراتشي', fajr: 18, isha: 18 },
+  dubai:     { name: 'الإمارات', fajr: 18.2, isha: 18.2 },
+  kuwait:    { name: 'الكويت', fajr: 18, isha: 17.5 },
+  qatar:     { name: 'قطر', fajr: 18, ishaMin: 90 },
+  singapore: { name: 'سنغافورة', fajr: 20, isha: 18 },
+  turkey:    { name: 'تركيا (ديانت)', fajr: 18, isha: 17 },
+  morocco:   { name: 'المغرب', fajr: 19, isha: 17 },
+  tunisia:   { name: 'تونس', fajr: 18, isha: 18 },
+  algeria:   { name: 'الجزائر', fajr: 18, isha: 17 },
+  jordan:    { name: 'الأردن', fajr: 18, isha: 18 },
+  tehran:    { name: 'طهران', fajr: 17.7, isha: 14 },
+};
+
+const COUNTRIES = [
+  { c: 'مصر', m: 'egypt' }, { c: 'السعودية', m: 'makkah' }, { c: 'الإمارات', m: 'dubai' },
+  { c: 'الكويت', m: 'kuwait' }, { c: 'قطر', m: 'qatar' }, { c: 'البحرين', m: 'makkah' },
+  { c: 'عُمان', m: 'makkah' }, { c: 'الأردن', m: 'jordan' }, { c: 'فلسطين', m: 'jordan' },
+  { c: 'سوريا', m: 'mwl' }, { c: 'لبنان', m: 'mwl' }, { c: 'العراق', m: 'mwl' },
+  { c: 'السودان', m: 'egypt' }, { c: 'ليبيا', m: 'mwl' }, { c: 'تونس', m: 'tunisia' },
+  { c: 'الجزائر', m: 'algeria' }, { c: 'المغرب', m: 'morocco' }, { c: 'موريتانيا', m: 'mwl' },
+  { c: 'اليمن', m: 'makkah' }, { c: 'تركيا', m: 'turkey' }, { c: 'باكستان', m: 'karachi' },
+  { c: 'الهند', m: 'karachi' }, { c: 'إندونيسيا', m: 'singapore' }, { c: 'ماليزيا', m: 'singapore' },
+  { c: 'نيجيريا', m: 'mwl' }, { c: 'الصومال', m: 'mwl' }, { c: 'بريطانيا', m: 'mwl' },
+  { c: 'ألمانيا', m: 'mwl' }, { c: 'فرنسا', m: 'mwl' }, { c: 'أمريكا', m: 'isna' },
+  { c: 'كندا', m: 'isna' }, { c: 'أستراليا', m: 'mwl' },
+];
+
+const CITIES = [
+  ['مصر', 'القاهرة', 30.0444, 31.2357], ['مصر', 'الجيزة', 30.0131, 31.2089],
+  ['مصر', 'الإسكندرية', 31.2001, 29.9187], ['مصر', 'السويس', 29.9668, 32.5498],
+  ['مصر', 'بورسعيد', 31.2653, 32.3019], ['مصر', 'الإسماعيلية', 30.5965, 32.2715],
+  ['مصر', 'المنصورة', 31.0409, 31.3785], ['مصر', 'طنطا', 30.7865, 31.0004],
+  ['مصر', 'الزقازيق', 30.5877, 31.5020], ['مصر', 'دمنهور', 31.0341, 30.4682],
+  ['مصر', 'كفر الشيخ', 31.1107, 30.9388], ['مصر', 'بنها', 30.4667, 31.1833],
+  ['مصر', 'الفيوم', 29.3084, 30.8428], ['مصر', 'بني سويف', 29.0744, 31.0979],
+  ['مصر', 'المنيا', 28.1099, 30.7503], ['مصر', 'أسيوط', 27.1809, 31.1837],
+  ['مصر', 'سوهاج', 26.5591, 31.6957], ['مصر', 'قنا', 26.1642, 32.7261],
+  ['مصر', 'الأقصر', 25.6872, 32.6396], ['مصر', 'أسوان', 24.0889, 32.8998],
+  ['مصر', 'الغردقة', 27.2579, 33.8116], ['مصر', 'شرم الشيخ', 27.9158, 34.3300],
+  ['مصر', 'العريش', 31.1316, 33.7984], ['مصر', 'مرسى مطروح', 31.3543, 27.2373],
+  ['مصر', 'دمياط', 31.4165, 31.8133], ['مصر', 'مدينة السادس من أكتوبر', 29.9285, 30.9188],
+  ['مصر', 'القاهرة الجديدة', 30.0086, 31.4913], ['مصر', 'العين السخنة', 29.6000, 32.3300],
+  ['السعودية', 'مكة المكرمة', 21.4225, 39.8262], ['السعودية', 'المدينة المنورة', 24.4672, 39.6111],
+  ['السعودية', 'الرياض', 24.7136, 46.6753], ['السعودية', 'جدة', 21.4858, 39.1925],
+  ['السعودية', 'الدمام', 26.4207, 50.0888], ['الإمارات', 'دبي', 25.2048, 55.2708],
+  ['الإمارات', 'أبو ظبي', 24.4539, 54.3773], ['الكويت', 'مدينة الكويت', 29.3759, 47.9774],
+  ['قطر', 'الدوحة', 25.2854, 51.5310], ['البحرين', 'المنامة', 26.2285, 50.5860],
+  ['عُمان', 'مسقط', 23.5880, 58.3829], ['الأردن', 'عمّان', 31.9539, 35.9106],
+  ['فلسطين', 'القدس', 31.7683, 35.2137], ['فلسطين', 'غزة', 31.5017, 34.4668],
+  ['سوريا', 'دمشق', 33.5138, 36.2765], ['لبنان', 'بيروت', 33.8938, 35.5018],
+  ['العراق', 'بغداد', 33.3152, 44.3661], ['السودان', 'الخرطوم', 15.5007, 32.5599],
+  ['ليبيا', 'طرابلس', 32.8872, 13.1913], ['تونس', 'تونس', 36.8065, 10.1815],
+  ['الجزائر', 'الجزائر', 36.7538, 3.0588], ['المغرب', 'الدار البيضاء', 33.5731, -7.5898],
+  ['المغرب', 'الرباط', 34.0209, -6.8416], ['اليمن', 'صنعاء', 15.3694, 44.1910],
+  ['تركيا', 'إستنبول', 41.0082, 28.9784], ['باكستان', 'كراتشي', 24.8607, 67.0011],
+  ['الهند', 'دلهي', 28.6139, 77.2090], ['إندونيسيا', 'جاكرتا', -6.2088, 106.8456],
+  ['ماليزيا', 'كوالالمبور', 3.1390, 101.6869], ['بريطانيا', 'لندن', 51.5074, -0.1278],
+  ['ألمانيا', 'برلين', 52.5200, 13.4050], ['فرنسا', 'باريس', 48.8566, 2.3522],
+  ['أمريكا', 'نيويورك', 40.7128, -74.0060], ['كندا', 'تورونتو', 43.6532, -79.3832],
+  ['أستراليا', 'سيدني', -33.8688, 151.2093],
+];
+
+function computeTimes(date, lat, lng, tzHours, methodKey, asrHanafi, adjust) {
+  const p = METHODS[methodKey] || METHODS.egypt;
+  const jd = julian(date.getFullYear(), date.getMonth() + 1, date.getDate()) - lng / (15 * 24);
+  const factor = asrHanafi ? 2 : 1;
+  let t = { fajr: 5 / 24, sunrise: 6 / 24, dhuhr: 12 / 24, asr: 13 / 24, maghrib: 18 / 24, isha: 18 / 24 };
+  for (let i = 0; i < 3; i++) {
+    t.fajr = sunAngleTime(jd, lat, p.fajr, t.fajr, 'ccw') / 24;
+    t.sunrise = sunAngleTime(jd, lat, 0.833, t.sunrise, 'ccw') / 24;
+    t.dhuhr = midDay(jd, t.dhuhr) / 24;
+    t.asr = asrTime(jd, lat, factor, t.asr) / 24;
+    const sunset = sunAngleTime(jd, lat, 0.833, t.maghrib, 'cw') / 24;
+    t.maghrib = sunset;
+    t.isha = p.ishaMin ? sunset + p.ishaMin / 1440 : sunAngleTime(jd, lat, p.isha, t.isha, 'cw') / 24;
+  }
+  const out = {};
+  for (const k of Object.keys(t)) {
+    let h = t[k] * 24 + tzHours - lng / 15;
+    h = fixHour(h) + ((adjust && adjust[k]) || 0) / 60;
+    h = fixHour(h);
+    out[k] = { h: Math.floor(h), m: Math.round((h - Math.floor(h)) * 60) };
+    if (out[k].m === 60) { out[k].m = 0; out[k].h = (out[k].h + 1) % 24; }
+  }
+  return out;
+}
+
+const PRAYER_NAMES = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+
+function prayerSettings() {
+  return LS.get('prayer', {
+    mode: 'city', country: 'مصر', city: 'السويس', lat: 29.9668, lng: 32.5498,
+    method: 'egypt', methodManual: false, asrHanafi: false,
+    adjust: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+  });
+}
+function tzOffset() { return -new Date().getTimezoneOffset() / 60; }
+function todayTimes(st) {
+  return computeTimes(new Date(), st.lat, st.lng, tzOffset(), st.method, st.asrHanafi, st.adjust);
+}
+function nextPrayer(times) {
+  const now = new Date(); const mins = now.getHours() * 60 + now.getMinutes();
+  const order = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  for (const k of order) {
+    const t = times[k]; const m = t.h * 60 + t.m;
+    if (m > mins) return { key: k, mins: m - mins };
+  }
+  const f = times.fajr; return { key: 'fajr', mins: 24 * 60 - mins + f.h * 60 + f.m };
+}
+function fmtTime(t) {
+  const h12 = ((t.h + 11) % 12) + 1;
+  return h12 + ':' + String(t.m).padStart(2, '0') + ' ' + (t.h < 12 ? 'ص' : 'م');
+}
+function fmtDur(mins) {
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return (h ? h + ' س ' : '') + m + ' د';
+}
+
+/* ============================ التاريخ الهجري ============================ */
+function hijriDate() {
+  try {
+    return new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  } catch (e) { return ''; }
+}
+function gregDate() {
+  try { return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); } catch (e) { return ''; }
+}
+
+/* ============================ التنقل ============================ */
+function setTitle(t) { titleEl.textContent = t; }
+function showBack(show) { backBtn.classList.toggle('hidden', !show); }
+function nav(view, opts) {
+  S.stack.push({ view: S.view, riwaya: S.riwaya, surah: S.surah });
+  render(view, opts || {});
+}
+function back() {
+  const prev = S.stack.pop();
+  if (!prev) return;
+  S.riwaya = prev.riwaya; S.surah = prev.surah;
+  render(prev.view || 'home', { skipPush: true });
+}
+backBtn.addEventListener('click', back);
+
+document.querySelectorAll('.tab').forEach((b) => {
+  b.addEventListener('click', () => {
+    S.stack = []; S.riwaya = null; S.surah = null;
+    document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    render(b.dataset.tab);
+  });
+});
+
+function render(view, opts) {
+  S.view = view;
+  showBack(view !== 'home' && view !== 'qiraat' && view !== 'prayer' && view !== 'adhkar' && view !== 'tasbih');
+  window.scrollTo(0, 0);
+  const f = {
+    home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
+    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources,
+  }[view];
+  if (!f) return;
+  f(opts || {});
+}
+
+/* ============================ الرئيسية ============================ */
+function viewHome() {
+  setTitle('مصحف القراءات العشر');
+  const st = prayerSettings();
+  let times = null;
+  try { times = todayTimes(st); } catch (e) {}
+  const np = times ? nextPrayer(times) : null;
+  appEl.innerHTML = `
+    <div class="card hero">
+      <div class="muted">${gregDate()}</div>
+      <div style="font-size:1.15rem;font-weight:700;margin:4px 0 2px">${hijriDate()}</div>
+      ${np ? `<hr class="sep" style="border-color:rgba(255,255,255,.18)">
+        <div class="muted">الصلاة القادمة</div>
+        <div style="display:flex;align-items:baseline;gap:10px">
+          <div style="font-size:1.5rem;font-weight:800">${PRAYER_NAMES[np.key]}</div>
+          <div>${fmtTime(times[np.key])}</div>
+        </div>
+        <div class="muted">بعد ${fmtDur(np.mins)} · ${st.city}</div>` : ''}
+    </div>
+    <div class="grid">
+      <button class="tile" data-go="qiraat"><b>۩</b>الروايات العشر</button>
+      <button class="tile" data-go="prayer"><b>☾</b>مواقيت الصلاة</button>
+      <button class="tile" data-go="adhkar"><b>❁</b>الأذكار</button>
+      <button class="tile" data-go="tasbih"><b>◎</b>التسبيح</button>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>عن التطبيق</h2>
+      <p class="muted" style="margin:0">كل نص في هذا التطبيق مأخوذ كما هو من مصدره المنشور: نصوص المصاحف الثمانية برواياتها من إصدارات مجمع الملك فهد لطباعة المصحف الشريف عبر «الموسوعة القرآنية»، والقراءات في كل آية والتفسير والإعراب والمتشابهات من الموسوعة نفسها. لا يُولَّد نص ولا يُعاد كتابته.</p>
+      <div class="chips"><span class="chip">${(S.catalog ? S.catalog.qiraat.length : 10)} قراءات</span><span class="chip">${S.catalog ? S.catalog.qiraat.reduce((n, q) => n + q.rawis.filter((r) => r.has_text).length, 0) : 8} رواية بنص كامل</span><span class="chip">الفرش لكل العشرين</span></div>
+    </div>`;
+  appEl.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x.dataset.tab === b.dataset.go));
+    render(b.dataset.go);
+  }));
+}
+
+/* ============================ الروايات ============================ */
+function viewQiraat() {
+  setTitle('الروايات العشر');
+  const cat = S.catalog;
+  if (!cat) { appEl.innerHTML = '<div class="spinner">…</div>'; return; }
+  appEl.innerHTML = cat.qiraat.map((q) => `
+    <div class="card">
+      <h2>${q.short_name} <span class="muted" style="font-weight:400">— ${q.name}</span></h2>
+      ${q.rawis.map((r) => `
+        <div class="row">
+          <div>
+            <div>${r.name} <span class="muted">عن ${q.short_name}</span></div>
+            <div class="muted" style="font-size:.78rem">${r.has_text ? 'نص المصحف كامل' : 'لا يوجد نص مصحف رقمي موثّق'}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="badge ${r.has_text ? '' : 'off'}">${r.has_text ? 'نص متاح' : 'نص غير متاح'}</span>
+            <button class="ghost" data-open="${q.id}:${r.name}" style="padding:6px 10px">فتح</button>
+          </div>
+        </div>`).join('')}
+    </div>`).join('') + `
+    <div class="note"><b>لماذا روايات بلا نص؟</b> النص الكامل المتوفر لدينا بثماني روايات فقط (حفص، شعبة، ورش، قالون، الدوري، السوسي، البزي، قنبل). الروايات العشر الأخرى لها تسجيلات صوتية وقراءات موثّقة في الفرش، لكن لا يوجد لها نص مصحف رقمي منشور يمكن التحقق منه، فلا نعرض فيها نصًّا.</div>`;
+  appEl.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
+    const [qid, rname] = b.dataset.open.split(':');
+    const q = S.catalog.qiraat.find((x) => String(x.id) === qid);
+    const r = q.rawis.find((x) => x.name === rname);
+    S.riwaya = { key: r.mushafKey, name: r.name + ' عن ' + q.short_name, rawisKey: r.name + ' عن ' + q.short_name, hasText: r.has_text, qiraa: q.short_name };
+    S.riwaya.key = r.has_text ? mushafKeyFor(r.mushaf_key) : null;
+    nav('riwaya');
+  }));
+}
+
+function mushafKeyFor(name) {
+  const map = { 'مصحف حفص': 'hafs', 'مصحف ورش': 'warsh', 'مصحف قالون': 'qalun', 'مصحف شعبة': 'shubah', 'مصحف الدوري': 'duri', 'مصحف السوسي': 'susi', 'مصحف البزي': 'bazzi', 'مصحف قنبل': 'qunbul' };
+  return map[name] || null;
+}
+
+function viewRiwaya() {
+  const r = S.riwaya;
+  setTitle(r.name);
+  appEl.innerHTML = `
+    <div class="card">
+      <h2>${r.name}</h2>
+      <div class="muted">قراءة ${r.qiraa}</div>
+      <div class="tabs" style="margin-top:10px">
+        <button class="active" data-t="text">النص</button>
+        <button data-t="farsh">الفرش</button>
+        <button data-t="usul">الأصول</button>
+        <button data-t="tahrirat">التحريرات</button>
+      </div>
+      <div id="rtab"></div>
+    </div>`;
+  const tabEl = appEl.querySelector('#rtab');
+  const buttons = appEl.querySelectorAll('.tabs button');
+  buttons.forEach((b) => b.addEventListener('click', () => {
+    buttons.forEach((x) => x.classList.remove('active')); b.classList.add('active');
+    riwayaTab(b.dataset.t, tabEl);
+  }));
+  riwayaTab('text', tabEl);
+}
+
+async function riwayaTab(tab, el) {
+  const r = S.riwaya;
+  if (tab === 'text') {
+    if (!r.hasText) {
+      el.innerHTML = `<div class="note"><b>لا يوجد نص مصحف رقمي لهذه الرواية.</b><br>
+        لا نعرض نصًّا لهذه الرواية لأننا لم نجد نسخة رقمية منشورة يمكن التحقق منها. ما يتوفر لها هنا: الفرش (مواضع الاختلاف الموثّقة في الآيات) والتسجيلات الصوتية في المصدر.</div>`;
+      return;
+    }
+    el.innerHTML = '<div class="spinner">…</div>';
+    try {
+      const q = await loadQuran(r.key);
+      el.innerHTML = `<div class="muted" style="margin-bottom:8px">${q.surahs.length} سورة · ${q.ayah_count} آية · ${q.name}</div>
+        <div class="surah-grid">${q.surahs.map((s) => `<button data-s="${s.n}">${s.name.replace('سورة ', '')}<small>${s.ayahs.length} آية</small></button>`).join('')}</div>`;
+      el.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => {
+        S.surah = Number(b.dataset.s); nav('reader');
+      }));
+    } catch (e) { el.innerHTML = '<div class="note">تعذّر تحميل النص.</div>'; }
+  } else if (tab === 'farsh') {
+    el.innerHTML = '<div class="spinner">…</div>';
+    try {
+      const idx = await getJSON('data/farsh-index.json');
+      const n = idx.counts[r.rawisKey] || 0;
+      el.innerHTML = `<div class="muted">${n} موضعًا في ${r.name}</div>
+        <p class="muted" style="font-size:.82rem">الفرش هنا مأخوذ من «القراءات في كل آية» في الموسوعة القرآنية: نصّ الاختلاف كما ورد، والروايات القائلة به. افتح سورة لعرض المواضع آيةً آية.</p>
+        <div id="fsurah"></div>`;
+      const q = r.hasText ? await loadQuran(r.key) : null;
+      const names = q ? q.surahs : surahNamesFallback();
+      const box = el.querySelector('#fsurah');
+      box.innerHTML = `<div class="surah-grid">${names.map((s) => `<button data-fs="${s.n}">${String(s.name).replace('سورة ', '')}</button>`).join('')}</div>`;
+      box.querySelectorAll('[data-fs]').forEach((b) => b.addEventListener('click', () => {
+        showFarshSurah(Number(b.dataset.fs), box);
+      }));
+    } catch (e) { el.innerHTML = '<div class="note">تعذّر تحميل الفرش.</div>'; }
+  } else if (tab === 'usul') {
+    el.innerHTML = `<div class="note"><b>الأصول: لا تتوفر لدينا بعد.</b><br>
+      أصول كل رواية (كالإمالة والفتح، وتقليل المد، وتسهيل الهمز، والإدغام، والوقف على المرسوم…) مسألة علمية تحتاج نقلًا موثوقًا عن كتاب معتمد. لم نجد مصدرًا رقميًا منشورًا يصلح لإعادة النشر، ولا نكتبها من أنفسنا.
+      <br><br>المراجع التي يُبنى عليها هذا الباب (للاقتباس والإحالة، لا لإعادة النشر):
+      <div class="chips">
+        <span class="chip">النشر في القراءات العشر — ابن الجزري</span>
+        <span class="chip">طيبة النشر في القراءات العشر — ابن الجزري</span>
+        <span class="chip">الإتحاف بفضائل القراءات العشر — ابن الجزري</span>
+        <span class="chip">هداية القاري إلى تجويد كلام الباري — عبد الفتاح المرصفي</span>
+        <span class="chip">البدور الزاهرة — عبد الفتاح القاضي</span>
+      </div></div>`;
+  } else if (tab === 'tahrirat') {
+    el.innerHTML = `<div class="note"><b>التحريرات: لا تتوفر لدينا بعد.</b><br>
+      التحريرات (الجمع بين طرق الرواية وتحرير الأوجه) لا توجد لها قاعدة بيانات رقمية منشورة موثوقة نستطيع التحقق منها. مواقع مثل tahrirat.net تعرض كتبًا ودورات مدفوعة، ونصوصها ليست مفتوحة لإعادة النشر.
+      <br><br>لا نضع هنا نصًّا مؤلَّفًا. إن توفّر مصدر مرخّص أو مراجعة شيخ متخصص، يُضاف هذا الباب كما هو.</div>`;
+  }
+}
+
+function surahNamesFallback() {
+  const names = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
+  return names.map((n, i) => ({ n: i + 1, name: 'سورة ' + n }));
+}
+
+async function loadQuran(key) {
+  if (S.quran[key]) return S.quran[key];
+  const q = await getJSON('data/quran-' + key + '.json');
+  S.quran[key] = q;
+  return q;
+}
+
+async function showFarshSurah(sn, box) {
+  box.innerHTML = '<div class="spinner">…</div>';
+  let f;
+  try { f = await getJSON('data/farsh/' + sn + '.json'); }
+  catch (e) { box.innerHTML = '<div class="note">لا توجد قراءات مسجّلة لهذه السورة في المصدر.</div>'; return; }
+  const q = S.riwaya.hasText ? await loadQuran(S.riwaya.key) : null;
+  const surah = q ? q.surahs.find((s) => s.n === sn) : null;
+  const keys = Object.keys(f).map(Number).sort((a, b) => a - b);
+  box.innerHTML = keys.map((a) => {
+    const ayahText = surah && surah.ayahs[a - 1] ? surah.ayahs[a - 1].t : '';
+    const items = f[a].map((it) => `
+      <div style="margin:6px 0">
+        <div class="muted" style="font-size:.78rem">${it.w}</div>
+        ${it.v.map((v) => `<div style="font-size:.92rem">• ${v.t}<div class="muted" style="font-size:.72rem">${v.r.join(' · ')}</div></div>`).join('')}
+      </div>`).join('');
+    return `<div class="card" style="padding:12px">
+      <div class="muted" style="font-size:.78rem">الآية ${a}</div>
+      ${ayahText ? `<div class="txt" style="font-size:1.15rem;line-height:1.9">${ayahText}</div>` : ''}
+      <hr class="sep">${items}</div>`;
+  }).join('');
+}
+
+/* ============================ القارئ ============================ */
+async function viewReader() {
+  const r = S.riwaya, sn = S.surah;
+  const q = await loadQuran(r.key);
+  const surah = q.surahs.find((s) => s.n === sn);
+  setTitle(surah.name + ' — ' + r.name);
+  appEl.innerHTML = `
+    ${sn !== 1 && sn !== 9 ? `<div class="bismillah">${q.bismillah}</div>` : ''}
+    ${surah.ayahs.map((a) => `
+      <div class="ayah" data-a="${a.n}">
+        <div class="txt">${a.t} <span class="num">${a.n}</span></div>
+        <div class="acts">
+          <button data-layer="tafsir" data-a="${a.n}">التفسير</button>
+          <button data-layer="irab" data-a="${a.n}">الإعراب</button>
+          <button data-layer="similar" data-a="${a.n}">المتشابهات</button>
+          <button data-layer="farsh" data-a="${a.n}">القراءات</button>
+        </div>
+      </div>`).join('')}`;
+  appEl.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    openSheet(Number(b.dataset.a), b.dataset.layer);
+  }));
+}
+
+function hafsNumber(ayah) {
+  if (ayah.h == null) return null;
+  return Array.isArray(ayah.h) ? ayah.h[0] : ayah.h;
+}
+
+async function openSheet(ayahNum, layer) {
+  const r = S.riwaya, sn = S.surah;
+  const q = await loadQuran(r.key);
+  const surah = q.surahs.find((s) => s.n === sn);
+  const ayah = surah.ayahs[ayahNum - 1];
+  const hn = hafsNumber(ayah);
+  $('#sheetTitle').textContent = `${surah.name} — الآية ${ayahNum}`;
+  const body = $('#sheetBody');
+  body.innerHTML = '<div class="spinner">…</div>';
+  $('#sheet').classList.remove('hidden');
+  const tabs = [['ayah', 'نص الآية'], ['tafsir', 'التفسير الميسر'], ['irab', 'الإعراب'], ['similar', 'المتشابهات'], ['farsh', 'القراءات']];
+  body.innerHTML = `<div class="tabs">${tabs.map((t) => `<button data-l="${t[0]}" class="${t[0] === layer ? 'active' : ''}">${t[1]}</button>`).join('')}</div><div id="layerBox"></div>`;
+  body.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => {
+    body.querySelectorAll('[data-l]').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    showLayer(b.dataset.l, sn, ayah, hn);
+  }));
+  showLayer(layer, sn, ayah, hn);
+}
+
+async function showLayer(layer, sn, ayah, hn) {
+  const box = $('#layerBox');
+  if (layer === 'ayah') {
+    box.innerHTML = `<div class="quote txt" style="font-size:1.35rem;line-height:2.1">${ayah.t}</div>
+      <div class="muted" style="margin-top:8px">${S.riwaya.name} · ${S.riwaya.qiraa}</div>`;
+    return;
+  }
+  if (hn == null) { box.innerHTML = '<div class="note">لا يوجد مقابل لهذه الآية في ترقيم حفص، فلا يمكن ربطها بهذه الطبقة.</div>'; return; }
+  box.innerHTML = '<div class="spinner">…</div>';
+  try {
+    if (layer === 'tafsir' || layer === 'irab') {
+      const dir = layer === 'tafsir' ? 'tafsir' : 'irab';
+      const arr = await getJSON(`data/${dir}/${sn}.json`);
+      const txt = arr[hn - 1];
+      box.innerHTML = txt ? `<div class="quote">${txt}</div>
+        <div class="muted" style="margin-top:10px">المصدر: ${layer === 'tafsir' ? 'التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف' : 'التبيان في إعراب القرآن — أبو البقاء العكبري'}</div>`
+        : '<div class="note">لا يوجد نص لهذه الآية في هذا الكتاب.</div>';
+    } else if (layer === 'similar') {
+      const m = await getJSON('data/similar/' + sn + '.json');
+      const g = m[hn];
+      if (!g) { box.innerHTML = '<div class="note">لا يوجد لهذه الآية نظائر مسجّلة في المصدر.</div>'; return; }
+      box.innerHTML = g.map((grp) => `
+        ${grp.notes ? `<div class="muted" style="margin-bottom:6px">${grp.notes}</div>` : ''}
+        ${grp.items.map((it) => `<div class="card" style="padding:10px;margin-bottom:8px">
+          <div class="muted" style="font-size:.75rem">${surahLabel(it.s)} : ${it.a}</div>
+          <div class="txt" style="font-size:1.15rem;line-height:1.9">${it.t}</div></div>`).join('')}
+      `).join('') + '<div class="muted" style="margin-top:8px">المصدر: المتشابهات — الموسوعة القرآنية</div>';
+    } else if (layer === 'farsh') {
+      const f = await getJSON('data/farsh/' + sn + '.json');
+      const items = f[hn];
+      if (!items) { box.innerHTML = '<div class="note">لا توجد قراءات مسجّلة لهذه الآية في المصدر.</div>'; return; }
+      box.innerHTML = items.map((it) => `
+        <div class="card" style="padding:10px;margin-bottom:8px">
+          <div class="muted" style="font-size:.78rem">${it.w}</div>
+          ${it.v.map((v) => `<div style="margin:6px 0"><div style="font-size:.95rem">${v.t}</div>
+            <div class="muted" style="font-size:.72rem">${v.r.join(' · ')}</div></div>`).join('')}
+        </div>`).join('') + '<div class="muted">المصدر: القراءات في كل آية — الموسوعة القرآنية</div>';
+    }
+  } catch (e) { box.innerHTML = '<div class="note">تعذّر تحميل هذه الطبقة.</div>'; }
+}
+
+function surahLabel(n) { return 'سورة ' + n; }
+$('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
+$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') $('#sheet').classList.add('hidden'); });
+
+/* ============================ المواقيت ============================ */
+function viewPrayer() {
+  setTitle('مواقيت الصلاة');
+  const st = prayerSettings();
+  const times = todayTimes(st);
+  const np = nextPrayer(times);
+  const cities = CITIES.filter((c) => c[0] === st.country);
+  appEl.innerHTML = `
+    <div class="card hero">
+      <div class="muted">${st.mode === 'gps' ? 'الموقع الحالي' : st.city + ' — ' + st.country}</div>
+      <div style="font-size:1.1rem;font-weight:700;margin-top:4px">${PRAYER_NAMES[np.key]} ${fmtTime(times[np.key])}</div>
+      <div class="muted">بعد ${fmtDur(np.mins)}</div>
+    </div>
+    <div class="card">
+      <table class="times">
+        ${['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].map((k) => `<tr class="${k === np.key ? 'next' : ''}"><td>${PRAYER_NAMES[k]}</td><td>${fmtTime(times[k])}</td></tr>`).join('')}
+      </table>
+      <div class="muted" style="margin-top:8px">الطريقة: ${METHODS[st.method].name} · العصر: ${st.asrHanafi ? 'الحنفي' : 'الشافعي'}</div>
+    </div>
+    <div class="card">
+      <h2>الإعدادات</h2>
+      <label class="field">الطريقة
+        <select id="selMethod">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}" ${k === st.method ? 'selected' : ''}>${v.name}</option>`).join('')}</select>
+      </label>
+      <label class="field">المذهب في العصر
+        <select id="selAsr"><option value="0" ${!st.asrHanafi ? 'selected' : ''}>الشافعي (ظل مثل المثل)</option><option value="1" ${st.asrHanafi ? 'selected' : ''}>الحنفي (ظل مثلا المثل)</option></select>
+      </label>
+      <label class="field">الدولة
+        <select id="selCountry">${COUNTRIES.map((c) => `<option ${c.c === st.country ? 'selected' : ''}>${c.c}</option>`).join('')}</select>
+      </label>
+      <label class="field">المدينة
+        <select id="selCity">${cities.map((c) => `<option value="${c[1]}" ${c[1] === st.city ? 'selected' : ''}>${c[1]}</option>`).join('')}</select>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="ghost" id="btnGps">استخدم موقعي الحالي</button>
+        <button class="ghost" id="btnReset">إرجاع الضبط</button>
+      </div>
+      <h2 style="margin-top:6px">ضبط الدقائق</h2>
+      <div class="grid">
+        ${['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].map((k) => `
+          <label class="field">${PRAYER_NAMES[k]}
+            <input type="number" data-adj="${k}" value="${st.adjust[k] || 0}" min="-30" max="30" step="1">
+          </label>`).join('')}
+      </div>
+      <p class="muted" style="font-size:.78rem">المواقيت تُحسب داخل التطبيق من موقعك (حساب فلكي) بلا إنترنت، فتصحّحها بدقائق إن اختلفت عن مسجدك.</p>
+    </div>`;
+  const save = (patch) => { LS.set('prayer', Object.assign(prayerSettings(), patch)); render('prayer', { skipPush: true }); };
+  $('#selMethod').addEventListener('change', (e) => save({ method: e.target.value, methodManual: true }));
+  $('#selAsr').addEventListener('change', (e) => save({ asrHanafi: e.target.value === '1' }));
+  $('#selCountry').addEventListener('change', (e) => {
+    const c = e.target.value;
+    const list = CITIES.filter((x) => x[0] === c);
+    const first = list[0] || ['', '—', 30, 31];
+    const m = (COUNTRIES.find((x) => x.c === c) || {}).m || 'mwl';
+    save({ country: c, city: first[1], lat: first[2], lng: first[3], method: m, mode: 'city' });
+  });
+  $('#selCity').addEventListener('change', (e) => {
+    const c = CITIES.find((x) => x[0] === st.country && x[1] === e.target.value);
+    if (c) save({ city: c[1], lat: c[2], lng: c[3], mode: 'city' });
+  });
+  $('#btnReset').addEventListener('click', () => save({ adjust: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 } }));
+  $('#btnGps').addEventListener('click', () => {
+    if (!navigator.geolocation) { alert('الجهاز لا يدعم تحديد الموقع'); return; }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      save({ mode: 'gps', lat: pos.coords.latitude, lng: pos.coords.longitude, city: 'موقعي', country: st.country });
+    }, () => alert('تعذّر الحصول على الموقع. اختر المدينة يدويًا.'), { timeout: 10000 });
+  });
+  appEl.querySelectorAll('[data-adj]').forEach((inp) => inp.addEventListener('change', () => {
+    const adj = Object.assign({}, prayerSettings().adjust);
+    adj[inp.dataset.adj] = Number(inp.value) || 0;
+    LS.set('prayer', Object.assign(prayerSettings(), { adjust: adj }));
+    render('prayer', { skipPush: true });
+  }));
+}
+
+/* ============================ الأذكار ============================ */
+async function viewAdhkar() {
+  setTitle('الأذكار');
+  appEl.innerHTML = '<div class="spinner">…</div>';
+  const d = await getJSON('data/adhkar.json');
+  const today = new Date().toISOString().slice(0, 10);
+  const prog = LS.get('adhkar:' + today, {});
+  appEl.innerHTML = d.groups.map((g, gi) => `
+    <div class="card">
+      <h2>${g.title}</h2>
+      ${g.items.map((it, i) => {
+        const k = gi + ':' + i, c = prog[k] || 0, done = c >= it.repeat;
+        return `<div class="dhikr ${done ? 'done' : ''}" data-k="${k}">
+          <div class="t">${it.text}</div>
+          <div class="counter">
+            <div class="muted">التكرار: ${it.repeat}</div>
+            <div class="count">${c} / ${it.repeat}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`).join('') + `<div class="muted" style="text-align:center">المصدر: حصن المسلم</div>`;
+  appEl.querySelectorAll('.dhikr').forEach((el) => el.addEventListener('click', () => {
+    const k = el.dataset.k;
+    const p = LS.get('adhkar:' + today, {});
+    const [gi, i] = k.split(':').map(Number);
+    const item = d.groups[gi].items[i];
+    p[k] = Math.min((p[k] || 0) + 1, item.repeat);
+    LS.set('adhkar:' + today, p);
+    el.querySelector('.count').textContent = p[k] + ' / ' + item.repeat;
+    if (p[k] >= item.repeat) el.classList.add('done');
+    if (navigator.vibrate) navigator.vibrate(12);
+  }));
+}
+
+/* ============================ التسبيح ============================ */
+const ADHKAR_TASBIH = ['سبحان الله', 'الحمد لله', 'الله أكبر', 'لا إله إلا الله', 'أستغفر الله', 'لا حول ولا قوة إلا بالله'];
+function viewTasbih() {
+  setTitle('التسبيح');
+  const st = LS.get('tasbih', { current: 'سبحان الله', count: 0, totals: {} });
+  appEl.innerHTML = `
+    <div class="card" style="text-align:center">
+      <div class="muted">${st.current}</div>
+      <div class="big-count" id="cnt">${st.count}</div>
+      <button class="primary" id="tap" style="width:100%;padding:22px;font-size:1.1rem">سبّح</button>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="ghost" id="reset" style="flex:1">تصفير</button>
+      </div>
+      <div class="muted" style="margin-top:10px">مجموع هذا الذكر: <b id="tot">${st.totals[st.current] || 0}</b></div>
+    </div>
+    <div class="card">
+      <h2>اختر الذكر</h2>
+      <div class="chips" id="chips">
+        ${ADHKAR_TASBIH.map((z) => `<span class="chip" data-z="${z}" style="${z === st.current ? 'background:#0d3b2e;color:#fff' : ''}">${z}</span>`).join('')}
+      </div>
+    </div>`;
+  const save = (patch) => LS.set('tasbih', Object.assign(LS.get('tasbih', { current: 'سبحان الله', count: 0, totals: {} }), patch));
+  $('#tap').addEventListener('click', () => {
+    const s = LS.get('tasbih', { current: 'سبحان الله', count: 0, totals: {} });
+    s.count += 1; s.totals[s.current] = (s.totals[s.current] || 0) + 1;
+    LS.set('tasbih', s);
+    $('#cnt').textContent = s.count; $('#tot').textContent = s.totals[s.current];
+    if (navigator.vibrate) navigator.vibrate(10);
+  });
+  $('#reset').addEventListener('click', () => {
+    const s = LS.get('tasbih', { current: 'سبحان الله', count: 0, totals: {} });
+    s.count = 0; LS.set('tasbih', s); $('#cnt').textContent = 0;
+  });
+  appEl.querySelectorAll('[data-z]').forEach((c) => c.addEventListener('click', () => {
+    const s = LS.get('tasbih', { current: 'سبحان الله', count: 0, totals: {} });
+    s.current = c.dataset.z; s.count = 0; LS.set('tasbih', s); render('tasbih', { skipPush: true });
+  }));
+}
+
+/* ============================ المصادر ============================ */
+function viewSources() {
+  setTitle('المصادر');
+  const cat = S.catalog || { sources: [] };
+  appEl.innerHTML = `<div class="card"><h2>المصادر والتراخيص</h2>
+    ${(cat.sources || []).map((s) => `<div class="row" style="align-items:flex-start">
+      <div><div><b>${s.name}</b></div><div class="muted" style="font-size:.8rem">${s.used || ''}</div>
+      <div class="muted" style="font-size:.75rem">${s.note || ''}</div></div>
+    </div>`).join('')}
+    <hr class="sep">
+    <p class="muted" style="font-size:.82rem">نصوص المصاحف برواياتها كما أصدرها مجمع الملك فهد لطباعة المصحف الشريف، منشورة عبر الموسوعة القرآنية (quranpedia.net) بلا تعديل. القراءات في كل آية والتفسير الميسر والتبيان في إعراب القرآن والمتشابهات من الموسوعة نفسها. الأذكار من حصن المسلم (hisnmuslim.com).</p>
+    <p class="muted" style="font-size:.82rem">ما لا يوجد له مصدر منشور لا نعرضه: أصول الروايات والتحريرات.</p>
+    </div>`;
+}
+$('#srcBtn').addEventListener('click', () => nav('sources'));
+
+/* ============================ البدء ============================ */
+(async function boot() {
+  try { S.catalog = await getJSON('data/catalog.json'); } catch (e) {}
+  render('home');
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
