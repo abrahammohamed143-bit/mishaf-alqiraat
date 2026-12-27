@@ -1,5 +1,5 @@
 /* كاش التطبيق: القشرة أولًا، والبيانات عند أول طلب لكل ملف. */
-const CACHE = 'mishaf-v3';
+const CACHE = 'mishaf-v4';
 const SHELL = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest', 'data/catalog.json'];
 
 self.addEventListener('install', (e) => {

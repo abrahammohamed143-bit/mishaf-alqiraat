@@ -85,3 +85,4 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 #toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%) translateY(20px);background:#1f2a24;color:#fff;
   padding:10px 16px;border-radius:12px;font-size:.85rem;max-width:90%;text-align:center;opacity:0;pointer-events:none;transition:.25s;z-index:60}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.ayah.mistake{border-color:#c26b4a;background:#fdf3ee}

@@ -509,7 +509,7 @@ function render(view, opts) {
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
-    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes,
+    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession,
   }[view];
   if (!f) return;
   f(opts || {});
@@ -601,6 +601,7 @@ function viewRiwaya() {
         <button data-t="usul">الأصول</button>
         <button data-t="tahrirat">التحريرات</button>
       </div>
+      ${r.hasText ? '<button class="ghost" id="tasmeeBtn" style="margin-top:8px">🎧 وضع التسميع</button>' : ''}
       <div id="rtab"></div>
     </div>
     ${playerBarHTML()}`;
@@ -612,6 +613,8 @@ function viewRiwaya() {
   }));
   riwayaTab('text', tabEl);
   bindPlayer(appEl);
+  const tb = appEl.querySelector('#tasmeeBtn');
+  if (tb) tb.addEventListener('click', () => nav('tasmee'));
 }
 
 async function riwayaTab(tab, el) {
@@ -1030,6 +1033,120 @@ function bindRecList() {
   }));
 }
 
+
+/* ============================ التسميع ============================ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function arNorm(t) {
+  return (t || '')
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/[^\u0621-\u064A\s]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function similarWords(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (Math.abs(a.length - b.length) > 2) return 0;
+  let same = 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] === b[i]) same++;
+  return same / Math.max(a.length, b.length);
+}
+function matchRatio(spoken, verse) {
+  const vw = arNorm(verse).split(' ').filter(Boolean);
+  const sw = arNorm(spoken).split(' ').filter(Boolean);
+  if (!vw.length || !sw.length) return 0;
+  let used = new Array(sw.length).fill(false), hit = 0;
+  vw.forEach((w) => {
+    let best = -1, bestScore = 0;
+    sw.forEach((x, i) => { if (used[i]) return; const sc = similarWords(w, x); if (sc > bestScore) { bestScore = sc; best = i; } });
+    if (best >= 0 && bestScore >= 0.7) { used[best] = true; hit++; }
+  });
+  return hit / vw.length;
+}
+
+function viewTasmee() {
+  setTitle('التسميع');
+  if (!S.riwaya || !S.riwaya.hasText) { appEl.innerHTML = '<div class="note">اختر رواية لها نص أولًا.</div>'; return; }
+  loadQuran(S.riwaya.key).then((q) => {
+    appEl.innerHTML = `<div class="card"><h2>${S.riwaya.name}</h2>
+      <div class="muted">يُخفى النص، وتُسمّع من حفظك. الكشف اليدوي هو الأساس، والتعرّف على الصوت مساعد عند توفره.</div></div>
+      <div class="surah-grid">${q.surahs.map((s) => `<button data-ts="${s.n}">${s.name.replace('سورة ', '')}<small>${s.ayahs.length} آية</small></button>`).join('')}</div>`;
+    appEl.querySelectorAll('[data-ts]').forEach((b) => b.addEventListener('click', () => { S.surah = Number(b.dataset.ts); nav('tasmeeSession'); }));
+  });
+}
+
+async function viewTasmeeSession() {
+  const r = S.riwaya, sn = S.surah;
+  const q = await loadQuran(r.key);
+  const surah = q.surahs.find((s) => s.n === sn);
+  setTitle('تسميع ' + surah.name);
+  const st = { revealed: new Set(), auto: new Set(), mistakes: new Set(), idx: 0 };
+  const SR_OK = !!SR;
+
+  function render() {
+    appEl.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b>${surah.name} — ${r.name}</b>
+          <span class="muted">${st.revealed.size} / ${surah.ayahs.length}</span>
+        </div>
+        <div class="muted" style="font-size:.78rem;margin-top:4px">${SR_OK ? 'التعرّف على الصوت متاح في هذا المتصفح، وقد يخطئ في العربية؛ الكشف اليدوي هو الأساس.' : 'التعرّف على الصوت غير متاح في هذا الجهاز (شائع في WebView على أندرويد)؛ التسميع هنا بالكشف اليدوي.'}</div>
+      </div>
+      ${surah.ayahs.map((a, i) => {
+        const shown = st.revealed.has(i);
+        const isMistake = st.mistakes.has(i);
+        return `<div class="ayah ${isMistake ? 'mistake' : ''}" data-i="${i}">
+          <div class="txt" style="${shown ? '' : 'filter:blur(7px);user-select:none'}">${shown ? a.t : a.t.replace(/[^\s]/g, '•')} <span class="num">${a.n}</span></div>
+          <div class="acts">
+            ${shown ? '' : `<button data-reveal="${i}">اكشف الآية</button>`}
+            ${SR_OK && !shown ? `<button data-listen="${i}">🎤 سمّع</button>` : ''}
+            <button data-mistake="${i}">${isMistake ? 'إزالة وسم الخطأ' : 'وسم خطأ'}</button>
+            <button data-layer2="tafsir" data-a="${a.n}">التفسير</button>
+          </div>
+          <div class="muted" data-hint="${i}" style="font-size:.75rem"></div>
+        </div>`;
+      }).join('')}
+      <div class="card" id="summary"></div>`;
+
+    appEl.querySelectorAll('[data-reveal]').forEach((b) => b.addEventListener('click', () => { st.revealed.add(Number(b.dataset.reveal)); render(); }));
+    appEl.querySelectorAll('[data-mistake]').forEach((b) => b.addEventListener('click', () => {
+      const i = Number(b.dataset.mistake); st.mistakes.has(i) ? st.mistakes.delete(i) : st.mistakes.add(i); render();
+    }));
+    appEl.querySelectorAll('[data-layer2]').forEach((b) => b.addEventListener('click', () => openSheet(Number(b.dataset.a), b.dataset.layer2)));
+    appEl.querySelectorAll('[data-listen]').forEach((b) => b.addEventListener('click', () => listen(Number(b.dataset.listen))));
+    const sm = appEl.querySelector('#summary');
+    sm.innerHTML = `<b>الملخّص</b><div class="muted" style="margin-top:6px">
+      ظهرت بالتسميع: ${st.auto.size} · احتاجت كشفًا يدويًا: ${st.revealed.size - st.auto.size} · وُسمت خطأً: ${st.mistakes.size}</div>`;
+  }
+
+  function listen(i) {
+    const a = surah.ayahs[i];
+    const rec = new SR();
+    rec.lang = 'ar-SA'; rec.interimResults = false; rec.maxAlternatives = 3; rec.continuous = false;
+    const hint = () => appEl.querySelector('[data-hint="' + i + '"]');
+    if (hint()) hint().textContent = 'جاري الاستماع…';
+    rec.onresult = (ev) => {
+      let best = 0, heard = '';
+      for (const alt of ev.results[0]) {
+        const ratio = matchRatio(alt.transcript, a.t);
+        if (ratio > best) { best = ratio; heard = alt.transcript; }
+      }
+      if (best >= 0.6) {
+        st.revealed.add(i); st.auto.add(i);
+        showToast('ظهرت الآية بالتسميع (' + Math.round(best * 100) + '٪ تطابق)');
+      } else {
+        if (hint()) hint().textContent = 'لم يتعرّف بوضوح (' + Math.round(best * 100) + '٪). اكشف يدويًا أو أعد المحاولة.';
+      }
+      render();
+    };
+    rec.onerror = () => { if (hint()) hint().textContent = 'تعذّر الاستماع. استخدم الكشف اليدوي.'; };
+    try { rec.start(); } catch (e) { if (hint()) hint().textContent = 'تعذّر بدء الاستماع.'; }
+  }
+
+  render();
+}
+
 /* ============================ المصادر ============================ */
 function viewSources() {
   setTitle('المصادر');
@@ -1047,6 +1164,8 @@ function viewSources() {
 $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 /* ============================ البدء ============================ */
+window.__mishaf = () => ({ src: A.src, paused: A.paused, t: A.currentTime, dur: A.duration, err: A.error && A.error.code, state: audioState });
+
 (async function boot() {
   try { S.catalog = await getJSON('data/catalog.json'); } catch (e) {}
   try { S.audio = await getJSON('data/audio.json'); } catch (e) { S.audio = {}; }
