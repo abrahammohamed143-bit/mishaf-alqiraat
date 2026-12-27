@@ -351,6 +351,120 @@ function bindPlayer(root) {
   });
 }
 
+
+/* ============================ تسجيل الصوت ============================ */
+function idbOpen() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('mishaf-rec', 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('clips')) r.result.createObjectStore('clips'); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbPut(key, blob) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('clips', 'readwrite');
+    tx.objectStore('clips').put(blob, key);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('clips', 'readonly');
+    const rq = tx.objectStore('clips').get(key);
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  });
+}
+async function idbDel(key) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('clips', 'readwrite');
+    tx.objectStore('clips').delete(key);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+  });
+}
+function recsAll() { return LS.get('recs', []); }
+function recsFor(riwaya, surah, ayah) { return recsAll().filter((r) => r.riwaya === riwaya && r.surah === surah && r.ayah === ayah); }
+let mediaRec = null, mediaChunks = [], recTimer = null, recStart = 0;
+
+async function startRec(riwaya, surah, ayah) {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { showToast('التسجيل غير متاح في هذا المتصفح.'); return null; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { showToast('لم يُسمح باستخدام الميكروفون. اسمح بالوصول ثم أعد المحاولة.'); return null; }
+  mediaChunks = [];
+  mediaRec = new MediaRecorder(stream);
+  mediaRec.ondataavailable = (e) => { if (e.data && e.data.size) mediaChunks.push(e.data); };
+  mediaRec.start();
+  recStart = Date.now();
+  return mediaRec;
+}
+function stopRec(riwaya, surah, ayah) {
+  return new Promise((resolve) => {
+    if (!mediaRec) return resolve(null);
+    const rec = mediaRec;
+    rec.onstop = async () => {
+      const blob = new Blob(mediaChunks, { type: mediaChunks[0] ? mediaChunks[0].type : 'audio/webm' });
+      const id = 'r' + Date.now();
+      await idbPut(id, blob);
+      const all = recsAll();
+      all.push({ id, riwaya, surah, ayah, ts: Date.now(), mime: blob.type, size: blob.size });
+      LS.set('recs', all);
+      rec.stream.getTracks().forEach((t) => t.stop());
+      mediaRec = null; mediaChunks = [];
+      resolve(id);
+    };
+    rec.stop();
+  });
+}
+async function playRec(id) {
+  const blob = await idbGet(id);
+  if (!blob) { showToast('التسجيل غير موجود.'); return; }
+  const url = URL.createObjectURL(blob);
+  A.src = url; A.play().catch(() => showToast('تعذّر التشغيل.'));
+  audioState = { riwaya: null, surah: null, mode: 'rec', ayah: 0, reciter: null, playing: true };
+  updatePlayerBar();
+}
+async function deleteRec(id) {
+  await idbDel(id);
+  LS.set('recs', recsAll().filter((r) => r.id !== id));
+}
+
+function recPanelHTML(riwaya, surah, ayah) {
+  const list = recsFor(riwaya, surah, ayah);
+  return `<div class="card" style="padding:12px">
+    <div class="muted" style="font-size:.8rem">تسجيل بصوتك لهذه الآية (يُحفظ على جهازك فقط)</div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="primary" id="recStart">● بدء التسجيل</button>
+      <button class="ghost" id="recStop" disabled>■ إيقاف</button>
+    </div>
+    <div id="recList" style="margin-top:10px">${list.length ? list.map((r) => `
+      <div class="row"><div class="muted" style="font-size:.8rem">${new Date(r.ts).toLocaleString('ar-EG')}</div>
+      <div style="display:flex;gap:6px"><button class="ghost" data-replay="${r.id}">تشغيل</button>
+      <button class="ghost" data-redel="${r.id}">حذف</button></div></div>`).join('') : '<div class="muted" style="font-size:.8rem">لا توجد تسجيلات لهذه الآية.</div>'}</div>
+  </div>`;
+}
+function bindRecPanel(root, riwaya, surah, ayah, rerender) {
+  const st = root.querySelector('#recStart'), sp = root.querySelector('#recStop');
+  if (!st) return;
+  st.addEventListener('click', async () => {
+    const r = await startRec(riwaya, surah, ayah);
+    if (r) { st.disabled = true; sp.disabled = false; showToast('جاري التسجيل…'); }
+  });
+  sp.addEventListener('click', async () => {
+    await stopRec(riwaya, surah, ayah);
+    st.disabled = false; sp.disabled = true;
+    showToast('تم حفظ التسجيل على جهازك');
+    rerender();
+  });
+  root.querySelectorAll('[data-replay]').forEach((b) => b.addEventListener('click', () => playRec(b.dataset.replay)));
+  root.querySelectorAll('[data-redel]').forEach((b) => b.addEventListener('click', async () => {
+    await deleteRec(b.dataset.redel); showToast('تم حذف التسجيل'); rerender();
+  }));
+}
+
 /* ============================ الملاحظات ============================ */
 function notesAll() { return LS.get('notes', []); }
 function noteFor(riwaya, surah, ayah) {
@@ -642,7 +756,7 @@ async function openSheet(ayahNum, layer) {
   const body = $('#sheetBody');
   body.innerHTML = '<div class="spinner">…</div>';
   $('#sheet').classList.remove('hidden');
-  const tabs = [['ayah', 'نص الآية'], ['tafsir', 'التفسير الميسر'], ['irab', 'الإعراب'], ['similar', 'المتشابهات'], ['farsh', 'القراءات'], ['note', 'ملاحظة']];
+  const tabs = [['ayah', 'نص الآية'], ['tafsir', 'التفسير الميسر'], ['irab', 'الإعراب'], ['similar', 'المتشابهات'], ['farsh', 'القراءات'], ['note', 'ملاحظة'], ['rec', 'تسجيلي']];
   body.innerHTML = `<div class="tabs">${tabs.map((t) => `<button data-l="${t[0]}" class="${t[0] === layer ? 'active' : ''}">${t[1]}</button>`).join('')}</div><div id="layerBox"></div>`;
   body.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => {
     body.querySelectorAll('[data-l]').forEach((x) => x.classList.remove('active'));
@@ -657,6 +771,11 @@ async function showLayer(layer, sn, ayah, hn) {
   if (layer === 'ayah') {
     box.innerHTML = `<div class="quote txt" style="font-size:1.35rem;line-height:2.1">${ayah.t}</div>
       <div class="muted" style="margin-top:8px">${S.riwaya.name} · ${S.riwaya.qiraa}</div>`;
+    return;
+  }
+  if (layer === 'rec') {
+    box.innerHTML = recPanelHTML(S.riwaya.rawisKey, sn, ayah.n);
+    bindRecPanel(box, S.riwaya.rawisKey, sn, ayah.n, () => showLayer('rec', sn, ayah, hn));
     return;
   }
   if (layer === 'note') {
@@ -865,13 +984,20 @@ function viewTasbih() {
 
 /* ============================ ملاحظاتي ============================ */
 function viewNotes() {
-  setTitle('ملاحظاتي');
+  setTitle('ملاحظاتي وتسجيلاتي');
+  const recs = recsAll().slice().sort((a, b) => b.ts - a.ts);
+  const recBlock = recs.length ? `<div class="card"><h2>تسجيلاتي</h2>${recs.map((r) => `
+      <div class="row"><div><div>${surahLabel(r.surah)} · الآية ${r.ayah}</div>
+      <div class="muted" style="font-size:.75rem">${r.riwaya} · ${new Date(r.ts).toLocaleString('ar-EG')}</div></div>
+      <div style="display:flex;gap:6px"><button class="ghost" data-replay="${r.id}">تشغيل</button>
+      <button class="ghost" data-redel="${r.id}">حذف</button></div></div>`).join('')}</div>` : '';
   const all = notesAll().slice().sort((a, b) => b.ts - a.ts);
   if (!all.length) {
-    appEl.innerHTML = `<div class="note">لا توجد ملاحظات بعد. افتح آية من أي رواية ثم «✎ ملاحظة».</div>`;
+    appEl.innerHTML = recBlock + `<div class="note">لا توجد ملاحظات بعد. افتح آية من أي رواية ثم «✎ ملاحظة».</div>`;
+    bindRecList();
     return;
   }
-  appEl.innerHTML = all.map((n) => {
+  appEl.innerHTML = recBlock + all.map((n) => {
     const r = S.riwayaByKey && S.riwayaByKey[n.riwaya];
     return `<div class="card">
       <div class="muted" style="font-size:.78rem">${n.riwaya} · ${surahLabel(n.surah)} · الآية ${n.ayah}</div>
@@ -882,6 +1008,7 @@ function viewNotes() {
       </div>
     </div>`;
   }).join('');
+  bindRecList();
   appEl.querySelectorAll('[data-delnote]').forEach((b) => b.addEventListener('click', () => {
     const [r, s, a] = b.dataset.delnote.split('|');
     saveNote(r, Number(s), Number(a), '');
@@ -893,6 +1020,13 @@ function viewNotes() {
     if (!info) { showToast('الرواية غير متاحة'); return; }
     S.riwaya = info; S.surah = Number(s);
     nav('reader');
+  }));
+}
+
+function bindRecList() {
+  appEl.querySelectorAll('[data-replay]').forEach((b) => b.addEventListener('click', () => playRec(b.dataset.replay)));
+  appEl.querySelectorAll('[data-redel]').forEach((b) => b.addEventListener('click', async () => {
+    await deleteRec(b.dataset.redel); showToast('تم حذف التسجيل'); render('notes', { skipPush: true });
   }));
 }
 
