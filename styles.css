@@ -183,3 +183,11 @@ button:has(svg) svg{margin-inline-end:4px}
 .qrawi.on{background:var(--gold);border-color:var(--gold);color:#1f2a24;font-weight:700}
 .qmark{font-size:.65rem;opacity:.7}
 button.ghost.on{background:var(--green);color:#fff;border-color:var(--green)}
+
+/* نتائج البحث: أزرار حقيقية عشان اللمس يوصلها */
+.qres{display:block;width:100%;text-align:right;font-family:inherit;color:inherit;cursor:pointer;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;-webkit-tap-highlight-color:rgba(176,141,63,.25)}
+.qres:active{background:#f7f4ea;border-color:var(--gold)}
+
+/* منع تجاوز الحقول لعرض الشاشة داخل الصفوف المرنة */
+input{min-width:0}

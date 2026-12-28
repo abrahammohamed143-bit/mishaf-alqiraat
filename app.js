@@ -1275,17 +1275,32 @@ async function viewSearch() {
     try { q = await loadQuran(r.key); } catch (e) { out.innerHTML = '<div class="note">تعذّر تحميل النص.</div>'; return; }
     const res = searchAyahs(q, val);
     if (!res.length) { out.innerHTML = '<div class="note">لا نتيجة في نص هذه الرواية.</div>'; return; }
-    out.innerHTML = res.slice(0, 40).map((h) => '<div class="card" style="padding:10px;margin-bottom:8px;cursor:pointer" data-page="' + h.page + '" data-s="' + h.s + '" data-a="' + h.a + '">' +
-      '<div class="muted" style="font-size:.75rem">' + h.surah + ' · الآية ' + arNum(h.a) + ' · صفحة ' + arNum(h.page) + '</div>' +
-      '<div class="txt" style="font-size:1.05rem;line-height:1.9">' + h.text + '</div></div>').join('');
-    out.querySelectorAll('[data-page]').forEach((el) => el.addEventListener('click', () => {
-      S.mushafPage = Number(el.dataset.page);
-      S.mushafFocus = { s: Number(el.dataset.s), a: Number(el.dataset.a) };
-      nav('mushaf');
-    }));
+    out.innerHTML = res.slice(0, 40).map((h) => '<button type="button" class="qres" data-page="' + h.page + '" data-s="' + h.s + '" data-a="' + h.a + '">' +
+      '<span class="muted" style="font-size:.75rem;display:block">' + h.surah + ' · الآية ' + arNum(h.a) + ' · صفحة ' + arNum(h.page) + '</span>' +
+      '<span class="txt" style="font-size:1.05rem;line-height:1.9;display:block">' + h.text + '</span></button>').join('');
+    const qi = appEl.querySelector('#qIn');
+    if (qi && qi.blur) qi.blur();
+    window.scrollTo(0, 0);
   };
   appEl.querySelector('#qGo').addEventListener('click', run);
-  appEl.querySelector('#qIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+  appEl.querySelector('#qIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+  const openHit = (el) => {
+    if (!el) return;
+    if (!S.riwaya || !S.riwaya.key) { showToast('اختر رواية لها نص من «القراءات» أولًا'); return; }
+    S.mushafPage = Number(el.getAttribute('data-page')) || 1;
+    S.mushafFocus = { s: Number(el.getAttribute('data-s')), a: Number(el.getAttribute('data-a')) };
+    nav('mushaf');
+  };
+  out.addEventListener('click', (ev) => {
+    const el = ev.target && ev.target.closest ? ev.target.closest('[data-page]') : null;
+    openHit(el);
+  });
+  out.addEventListener('touchend', (ev) => {
+    const el = ev.target && ev.target.closest ? ev.target.closest('[data-page]') : null;
+    if (!el) return;
+    ev.preventDefault();
+    openHit(el);
+  });
 }
 
 /* ============================ القبلة ============================ */
@@ -1803,7 +1818,11 @@ function arNum(n) { return String(n).split('').map((d) => AR_DIGITS[+d] || d).jo
 async function viewMushaf() {
   const r = S.riwaya;
   if (!r || !r.hasText) { appEl.innerHTML = '<div class="note">لا يوجد نص مصحف رقمي لهذه الرواية، فلا يمكن عرض صفحاتها.</div>'; return; }
-  const q = await loadQuran(r.key);
+  let q;
+  try { q = await loadQuran(r.key); } catch (e) {
+    appEl.innerHTML = '<div class="note">تعذّر تحميل نص المصحف (' + (e && e.message ? e.message : 'خطأ') + '). تأكد من أن التطبيق مكتمل التحميل ثم أعد المحاولة.</div>';
+    return;
+  }
   setTitle('مصحف ' + r.name);
   const page = S.mushafPage || 1;
   // اجمع آيات الصفحة من كل السور
@@ -1812,8 +1831,12 @@ async function viewMushaf() {
     s.ayahs.forEach((a) => { if ((a.p || 1) === page) items.push({ s, a }); });
   });
   const farsh = {};
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(() => res(null), ms))]);
   for (const sn of [...new Set(items.map((x) => x.s.n))]) {
-    try { Object.assign(farsh, await getJSON('data/farsh/' + sn + '.json')); } catch (e) {}
+    try {
+      const part = await withTimeout(getJSON('data/farsh/' + sn + '.json'), 2500);
+      if (part) Object.assign(farsh, part);
+    } catch (e) {}
   }
   const html = [];
   let lastSurah = null;
@@ -1932,7 +1955,14 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 27;
+const APP_VERSION = 28;
+
+window.addEventListener('unhandledrejection', (e) => {
+  try { showToast('خطأ: ' + ((e.reason && e.reason.message) ? e.reason.message : String(e.reason))); } catch (_) {}
+});
+window.addEventListener('error', (e) => {
+  try { showToast('خطأ: ' + (e.message || 'خطأ غير معروف')); } catch (_) {}
+});
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
