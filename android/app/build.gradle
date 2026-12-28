@@ -10,13 +10,29 @@ android {
         applicationId "com.mishaf.qiraat"
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName "1.0"
+        // رقم البناء ييجي من الـ workflow (رقم التشغيل) عشان كل نسخة تبقى أعلى من اللي قبلها
+        versionCode (project.findProperty('vc') ?: '1').toInteger()
+        versionName (project.findProperty('vn') ?: '1.0')
+    }
+
+    // مفتاح توقيع ثابت للتطبيق: كل نسخة تتعمّل بنفس المفتاح، وإلا أندرويد يرفض التحديث فوق القديم
+    signingConfigs {
+        release {
+            storeFile file('keystore/mishaf-release.p12')
+            storeType 'PKCS12'
+            storePassword 'Sm24P2LTtI5R4K_hSMVhP4Td'
+            keyAlias 'mishaf'
+            keyPassword 'Sm24P2LTtI5R4K_hSMVhP4Td'
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
         }
     }
 

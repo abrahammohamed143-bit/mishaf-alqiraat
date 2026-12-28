@@ -60,12 +60,18 @@ jobs:
           test -f android/app/src/main/assets/fonts/noto-naskh-0.woff2
           echo "data files: $(find android/app/src/main/assets/data -type f | wc -l)"
 
-      - name: Build APK
+      - name: Build signed release APK
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:assembleRelease -Pvc=${GITHUB_RUN_NUMBER} -Pvn="1.0.${GITHUB_RUN_NUMBER}"
 
       - name: Prepare APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk ./mishaf-qiraat.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk ./mishaf-qiraat.apk
+
+      - name: Verify signature is the app's fixed key
+        run: |
+          CERT=$(unzip -p mishaf-qiraat.apk META-INF/CERT.RSA | keytool -printcert 2>/dev/null | grep -m1 "SHA256:" | tr -d ' ')
+          echo "cert: $CERT"
+          echo "$CERT" | grep -qi "49:FB:DE:32:0D:B8:19:3F:63:B5:B4:DB:A5:B7:AE:0E:67:E6:DC:4A:54:6C:CC:28:41:C5:C5:7F:3E:6B:7F:6C" || { echo "APK signed with an unexpected key"; exit 1; }
 
       - name: Check APK contents
         run: |
