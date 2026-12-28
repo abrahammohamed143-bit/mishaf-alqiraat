@@ -1,5 +1,5 @@
 {
- "version": 15,
+ "version": 16,
  "apk": "https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk",
- "notes": "نسخة ١٥: إصلاح عرض زمن التلاوة (الموضع/المدة) وتصفير المشغّل عند تغيير السورة أو القارئ."
+ "notes": "نسخة ١٦: زر تلاوة الآية يشغّل الآية وحدها ويتوقف عند نهايتها، وتوضيح القارئ الذي لا يتوفر إلا سورة كاملة."
 }

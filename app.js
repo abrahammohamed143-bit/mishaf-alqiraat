@@ -204,7 +204,7 @@ function gregDate() {
 /* ============================ الصوت ============================ */
 const A = new Audio();
 A.preload = 'none';
-let audioState = { riwaya: null, surah: null, mode: 'surah', ayah: 1, reciter: null, playing: false };
+let audioState = { riwaya: null, surah: null, mode: 'surah', ayah: 1, reciter: null, playing: false, single: false };
 let audioTick = null;
 let loadedKey = null; // riwaya:surah:mode:ayah للمقطع المحمّل فعلاً
 
@@ -226,6 +226,7 @@ function audioUrl(rec, mode, s, a) {
 function online() { return navigator.onLine !== false; }
 function posKey() { return 'pos:' + audioState.riwaya + ':' + audioState.surah; }
 function savePos() {
+  if (audioState.single) return; // تشغيل آية واحدة لا يُسجَّل كموضع متابعة
   if (!audioState.riwaya || !audioState.surah) return;
   LS.set(posKey(), { mode: audioState.mode, ayah: audioState.ayah, time: A.currentTime || 0, reciter: audioState.reciter && audioState.reciter.reciter });
 }
@@ -238,18 +239,20 @@ function stopAudio() {
   A.removeAttribute('src'); A.load();
   loadedKey = null;
   audioState.playing = false;
+  audioState.single = false;
   clearInterval(audioTick); audioTick = null;
   document.querySelectorAll('.ayah.playing').forEach((x) => x.classList.remove('playing'));
   updatePlayerBar();
 }
 
-function playAt(riwayaLabel, surah, ayah, mode, reciter) {
+function playAt(riwayaLabel, surah, ayah, mode, reciter, opts) {
   if (!online()) { showToast('التلاوة تحتاج اتصالًا بالإنترنت. النص والتفسير يعملان بلا نت.'); return; }
   const rec = reciter || chosenReciter(riwayaLabel);
   if (!rec) { showToast('لا يوجد تسجيل موثّق لهذه الرواية.'); return; }
+  const single = !!(opts && opts.single);
   if (mode === 'ayah' && !rec.perAyah) mode = 'surah';
   if (mode === 'surah' && !rec.perSurah) mode = 'ayah';
-  audioState = Object.assign(audioState, { riwaya: riwayaLabel, surah, ayah, mode, reciter: rec });
+  audioState = Object.assign(audioState, { riwaya: riwayaLabel, surah, ayah, mode, reciter: rec, single: single && mode === 'ayah' });
   const url = audioUrl(rec, mode, surah, ayah);
   // تصفير حقيقي للعنصر قبل تحميل مقطع آخر: لو تركنا الموضع القديم ظهر «الموضع أكبر من المدة»
   try { A.pause(); } catch (e) {}
@@ -261,6 +264,26 @@ function playAt(riwayaLabel, surah, ayah, mode, reciter) {
   highlightAyah();
   LS.set('reciter:' + riwayaLabel, rec.reciter);
 }
+function playVerse(riwayaLabel, surah, ayah) {
+  const rec = chosenReciter(riwayaLabel);
+  if (!rec) { showToast('لا يوجد تسجيل موثّق لهذه الرواية.'); return; }
+  if (!rec.perAyah) {
+    // لا نبدأ السورة من أولها بدل الآية، ونقولها صريحة
+    const msg = 'هذا القارئ متاح سورة كاملة فقط، ولا توجد توقيتات آيات منشورة له، فلا يمكن تشغيل الآية وحدها.';
+    showToast(msg);
+    const bar = document.getElementById('player');
+    if (bar) {
+      let n = bar.querySelector('[data-p="vehnote"]');
+      if (!n) { n = document.createElement('div'); n.setAttribute('data-p', 'vehnote'); n.className = 'note'; n.style.marginTop = '8px'; bar.appendChild(n); }
+      n.innerHTML = msg + ' <button class="ghost" id="play-surah" style="font-size:.78rem;padding:3px 10px">▶ تشغيل السورة كاملة</button>';
+      const b = n.querySelector('#play-surah');
+      if (b) b.addEventListener('click', () => { playAt(riwayaLabel, surah, 1, 'surah', rec, { single: false }); });
+    }
+    return;
+  }
+  playAt(riwayaLabel, surah, ayah, 'ayah', rec, { single: true });
+}
+
 function highlightAyah() {
   document.querySelectorAll('.ayah.playing').forEach((x) => x.classList.remove('playing'));
   if (audioState.mode === 'ayah') {
@@ -269,6 +292,7 @@ function highlightAyah() {
   }
 }
 A.addEventListener('ended', () => {
+  if (audioState.single) { stopAudio(); showToast('انتهت الآية.'); return; }
   if (audioState.mode === 'ayah') {
     const surah = currentSurahData();
     const max = surah ? surah.ayahs.length : 0;
@@ -306,7 +330,7 @@ function updatePlayerBar() {
     }
   }
   const now = bar.querySelector('[data-p="now"]');
-  if (now) now.textContent = audioState.mode === 'ayah' ? ('الآية ' + audioState.ayah) : 'السورة كاملة';
+  if (now) now.textContent = audioState.mode === 'ayah' ? ('الآية ' + audioState.ayah + (audioState.single ? ' وحدها' : '')) : 'السورة كاملة';
   savePosThrottled();
 }
 let lastSave = 0;
@@ -349,7 +373,7 @@ function bindPlayer(root) {
   const bar = root.querySelector('#player');
   if (!bar) return;
   bar.querySelector('[data-p="toggle"]').addEventListener('click', () => {
-    if (!A.src) { playAt(S.riwaya.rawisKey, S.surah || 1, audioState.ayah || 1, audioState.mode || 'surah'); return; }
+    if (!A.src) { playAt(S.riwaya.rawisKey, S.surah || 1, audioState.ayah || 1, audioState.mode || 'surah', null, { single: false }); return; }
     if (A.paused) { A.play().then(() => updatePlayerBar()).catch(() => showToast('تعذّر التشغيل.')); }
     else { A.pause(); savePos(); }
     updatePlayerBar();
@@ -357,7 +381,7 @@ function bindPlayer(root) {
   bar.querySelector('[data-p="stop"]').addEventListener('click', stopAudio);
   bar.querySelector('[data-p="seek"]').addEventListener('input', (e) => { A.currentTime = Number(e.target.value); });
   bar.querySelectorAll('[data-p="mode"]').forEach((b) => b.addEventListener('click', () => {
-    playAt(S.riwaya.rawisKey, S.surah || 1, audioState.ayah || 1, b.dataset.mode);
+    playAt(S.riwaya.rawisKey, S.surah || 1, audioState.ayah || 1, b.dataset.mode, null, { single: false });
   }));
   const sel = bar.querySelector('[data-p="reciter"]');
   if (sel) sel.addEventListener('change', () => {
@@ -747,7 +771,7 @@ async function viewReader() {
           <button data-layer="irab" data-a="${a.n}">الإعراب</button>
           <button data-layer="similar" data-a="${a.n}">المتشابهات</button>
           <button data-layer="farsh" data-a="${a.n}">القراءات</button>
-          <button data-play="${a.n}">▶ تلاوة</button>
+          <button data-play="${a.n}" title="${rec && rec.perAyah ? 'تشغيل هذه الآية وحدها' : 'هذا القارئ سورة كاملة فقط'}">▶ تلاوة</button>
           <button data-layer="note" data-a="${a.n}">✎ ملاحظة</button>
         </div>
       </div>`).join('')}`;
@@ -757,7 +781,7 @@ async function viewReader() {
   }));
   appEl.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    playAt(r.rawisKey, sn, Number(b.dataset.play), 'ayah');
+    playVerse(r.rawisKey, sn, Number(b.dataset.play));
   }));
   const rb = appEl.querySelector('#resume');
   if (rb) rb.addEventListener('click', () => {
@@ -1371,7 +1395,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
