@@ -211,13 +211,18 @@ let loadedKey = null; // riwaya:surah:mode:ayah للمقطع المحمّل فع
 function pad3(n) { return String(n).padStart(3, '0'); }
 function recitersFor(label) {
   const list = (S.audio || {})[label] || [];
-  return list.filter((r) => r.perSurah || r.perAyah);
+  // قارئ الآيات أولًا دائمًا، عشان زر تلاوة الآية يشتغل من غير ما يختار حاجة
+  return list.filter((r) => r.perSurah || r.perAyah)
+    .slice().sort((a, b) => (b.perAyah ? 1 : 0) - (a.perAyah ? 1 : 0));
+}
+function verseReciters(label) {
+  return recitersFor(label).filter((r) => r.perAyah);
 }
 function chosenReciter(label) {
   const list = recitersFor(label);
   if (!list.length) return null;
   const saved = LS.get('reciter:' + label, null);
-  return list.find((r) => r.reciter === saved) || list[0];
+  return list.find((r) => r.reciter === saved) || list.find((r) => r.perAyah) || list[0];
 }
 function audioUrl(rec, mode, s, a) {
   const base = rec.server.replace(/\/+$/, '');
@@ -268,14 +273,25 @@ function playVerse(riwayaLabel, surah, ayah) {
   const rec = chosenReciter(riwayaLabel);
   if (!rec) { showToast('لا يوجد تسجيل موثّق لهذه الرواية.'); return; }
   if (!rec.perAyah) {
-    // لا نبدأ السورة من أولها بدل الآية، ونقولها صريحة
-    const msg = 'هذا القارئ متاح سورة كاملة فقط، ولا توجد توقيتات آيات منشورة له، فلا يمكن تشغيل الآية وحدها.';
+    // ما نبدأش السورة من أولها بدل الآية: نقولها صريحة ونعرض البديلين
+    const alt = verseReciters(riwayaLabel).filter((r) => r.reciter !== rec.reciter)[0];
+    const msg = alt
+      ? ('القارئ الحالي (' + rec.reciter + ') متاح سورة كاملة فقط، فلا يمكن تشغيل الآية وحدها. في هذه الرواية قارئ متاح آية آية.')
+      : ('لا يوجد في هذه الرواية أي قارئ متاح آية آية، فتشغيل الآية وحدها غير ممكن. يمكنك تشغيل السورة كاملة.');
     showToast(msg);
     const bar = document.getElementById('player');
     if (bar) {
       let n = bar.querySelector('[data-p="vehnote"]');
       if (!n) { n = document.createElement('div'); n.setAttribute('data-p', 'vehnote'); n.className = 'note'; n.style.marginTop = '8px'; bar.appendChild(n); }
-      n.innerHTML = msg + ' <button class="ghost" id="play-surah" style="font-size:.78rem;padding:3px 10px">▶ تشغيل السورة كاملة</button>';
+      n.innerHTML = msg
+        + (alt ? ' <button class="primary" id="play-alt" style="font-size:.78rem;padding:4px 10px">▶ الآية ' + ayah + ' بصوت ' + alt.reciter + '</button>' : '')
+        + ' <button class="ghost" id="play-surah" style="font-size:.78rem;padding:4px 10px">▶ تشغيل السورة كاملة</button>';
+      const ba = n.querySelector('#play-alt');
+      if (ba && alt) ba.addEventListener('click', () => {
+        LS.set('reciter:' + riwayaLabel, alt.reciter);
+        playAt(riwayaLabel, surah, ayah, 'ayah', alt, { single: true });
+        if (S.view) render(S.view, { skipPush: true });
+      });
       const b = n.querySelector('#play-surah');
       if (b) b.addEventListener('click', () => { playAt(riwayaLabel, surah, 1, 'surah', rec, { single: false }); });
     }
@@ -354,9 +370,9 @@ function playerBarHTML() {
       <div><b>التلاوة</b> <span class="muted" data-p="now">${audioState.mode === 'ayah' ? 'الآية ' + audioState.ayah : 'السورة كاملة'}</span></div>
       <span class="muted" style="font-size:.78rem;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums" data-p="time">0:00 / —</span>
     </div>
-    <div class="muted" style="font-size:.8rem;margin:2px 0 6px">${rec.reciter} — ${rec.perAyah ? 'آية آية' : 'سورة سورة'} · ${rec.surahs} سورة · عبر ${rec.source === 'mp3quran' ? 'mp3quran.net' : 'الموسوعة القرآنية'}</div>
+    <div class="muted" style="font-size:.8rem;margin:2px 0 6px">${rec.reciter} — ${rec.perAyah ? 'تلاوة آية آية' : 'سورة كاملة فقط'} · ${rec.surahs} سورة · عبر ${rec.source === 'mp3quran' ? 'mp3quran.net' : 'الموسوعة القرآنية'}</div>
     ${recitersFor(S.riwaya.rawisKey).length > 1 ? `<label class="field" style="margin-bottom:8px">القارئ
-      <select data-p="reciter">${recitersFor(S.riwaya.rawisKey).map((r) => `<option value="${r.reciter}" ${r.reciter === rec.reciter ? 'selected' : ''}>${r.reciter} — ${r.perAyah ? 'آية آية' : 'سورة سورة'} (${r.surahs} سورة)</option>`).join('')}</select>
+      <select data-p="reciter">${recitersFor(S.riwaya.rawisKey).map((r) => `<option value="${r.reciter}" ${r.reciter === rec.reciter ? 'selected' : ''}>${r.perAyah ? '★ ' : ''}${r.reciter} — ${r.perAyah ? 'تلاوة آية آية' : 'سورة كاملة'} (${r.surahs} سورة)</option>`).join('')}</select>
     </label>` : ''}
     <div style="display:flex;gap:8px;align-items:center">
       <button class="primary" data-p="toggle" style="min-width:52px">▶</button>
@@ -365,7 +381,7 @@ function playerBarHTML() {
       <button class="ghost" data-p="mode" data-mode="surah" style="font-size:.78rem">السورة</button>` : `<span class="muted" style="font-size:.75rem">${canAyah ? 'آية آية' : 'السورة كاملة'}</span>`}
       <input type="range" data-p="seek" min="0" max="100" value="0" style="flex:1">
     </div>
-    <div class="muted" style="font-size:.72rem;margin-top:6px">${rec.perAyah ? 'الإبراز آيةً آية أثناء التلاوة، مع تمرير النص إلى الآية الحالية. لا يتوفر في هذا المصدر توقيت كلمة بكلمة، فلا نُبرز الكلمات.' : 'هذه التلاوة سورة كاملة، ولا توقيتات آيات منشورة لها، فلا نُبرز آية أثناءها. اختر قارئًا مكتوب عليه «آية آية» للإبراز.'}<br>التلاوة تحتاج إنترنت؛ النص والطبقات الأخرى تعمل بلا نت.</div>
+    <div class="muted" style="font-size:.72rem;margin-top:6px">${rec.perAyah ? 'هذا القارئ متاح آية آية: زر «تلاوة» عند أي آية يشغّل الآية وحدها ويتوقف عند نهايتها، والإبراز يتبع الآية أثناء التلاوة. لا يتوفر في هذا المصدر توقيت كلمة بكلمة، فلا نُبرز الكلمات.' : 'هذا القارئ متاح سورة كاملة فقط، ولا توقيتات آيات منشورة له، فلا يمكن تشغيل آية وحدها. اختر قارئًا مكتوب قبله ★ للاستماع آية آية.'}<br>التلاوة تحتاج إنترنت؛ النص والطبقات الأخرى تعمل بلا نت.</div>
   </div>`;
 }
 
@@ -1395,7 +1411,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 16;
+const APP_VERSION = 17;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
