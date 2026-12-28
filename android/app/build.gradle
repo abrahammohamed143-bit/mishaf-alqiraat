@@ -15,34 +15,10 @@ android {
         versionName (project.findProperty('vn') ?: '1.0')
     }
 
-    // مفتاح توقيع ثابت للتطبيق: كل نسخة تتعمّل بنفس المفتاح، وإلا أندرويد يرفض التحديث فوق القديم
-    signingConfigs {
-        release {
-            storeFile file('keystore/mishaf-release.p12')
-            storeType 'PKCS12'
-            storePassword 'Sm24P2LTtI5R4K_hSMVhP4Td'
-            keyAlias 'mishaf'
-            keyPassword 'Sm24P2LTtI5R4K_hSMVhP4Td'
-            enableV1Signing true
-            enableV2Signing true
-            enableV3Signing true
-        }
-    }
-
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
         }
-        // لو بناء release تعطّل لأي سبب، البديل debug لكن بنفس مفتاح التطبيق الثابت
-        debug {
-            signingConfig signingConfigs.release
-        }
-    }
-
-    lint {
-        checkReleaseBuilds false
-        abortOnError false
     }
 
     compileOptions {
