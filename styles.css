@@ -143,3 +143,10 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
   border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:78px solid var(--gold)}
 .q-kaaba{position:absolute;left:50%;top:2px;transform:translateX(-50%);font-size:1.2rem;line-height:1}
 .q-dot{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--ink);opacity:.55}
+
+/* أيقونة القبلة مرسومة SVG داخل الصفحة، فلا تعتمد على خط الجهاز */
+.tab .ico{display:block;line-height:0;color:inherit}
+.tab .ico svg{width:19px;height:19px;display:block}
+.tab.active .ico svg{stroke-width:2}
+.tile .ico{display:block;margin-bottom:6px;line-height:0;color:var(--green)}
+.tile .ico svg{width:24px;height:24px;display:block}

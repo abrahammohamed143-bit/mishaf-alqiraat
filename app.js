@@ -597,7 +597,7 @@ function viewHome() {
     <div class="grid">
       <button class="tile" data-go="qiraat"><b>۩</b>الروايات العشر</button>
       <button class="tile" data-go="prayer"><b>☾</b>مواقيت الصلاة</button>
-      <button class="tile" data-go="qibla"><b>🧭</b>القبلة</button>
+      <button class="tile" data-go="qibla"><b class="ico"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.9 8.1 13.5 13.5 8.1 15.9 10.5 10.5Z" fill="currentColor"/></svg></b>القبلة</button>
       <button class="tile" data-go="adhkar"><b>❁</b>الأذكار</button>
       <button class="tile" data-go="tasbih"><b>◎</b>التسبيح</button>
       <button class="tile" data-go="notes"><b>✎</b>ملاحظاتي</button>
@@ -1527,7 +1527,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 21;
+const APP_VERSION = 22;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {

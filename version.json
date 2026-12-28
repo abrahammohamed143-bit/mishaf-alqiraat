@@ -1,5 +1,5 @@
 {
- "version": 21,
+ "version": 22,
  "apk": "https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk",
- "notes": "نسخة ٢١: بوصلة القبلة تسمع نوعي قراءة الاتجاه (المطلقة والنسبية) وتوضح متى تحتاج المعايرة."
+ "notes": "نسخة ٢٢: أيقونة القبلة صارت رسمًا داخل الصفحة (SVG) بدل رمز يعتمد على خط الجهاز، فلا تظهر مربعًا."
 }
