@@ -1085,13 +1085,14 @@ async function viewFihris() {
   const r = S.riwaya;
   let q = null;
   if (r && r.hasText) { try { q = await loadQuran(r.key); } catch (e) {} }
-  const names = q ? q.surahs : null;
-  const list = names || (surahNamesFallback() || []).map((nm, i) => ({ n: i + 1, name: nm, ayahs: [] }));
+  let idxNote = r && r.hasText ? 'ترقيم ' + r.name : '';
+  if (!q) { try { q = await loadQuran('hafs'); idxNote = 'ترقيم مصحف حفص (مصحف المدينة)'; } catch (e) {} }
+  const list = q ? q.surahs : surahNamesFallback();
   appEl.innerHTML = '<div class="card"><h2>الانتقال إلى صفحة</h2>' +
       '<div class="muted" style="font-size:.8rem;margin-bottom:8px">اكتب رقم الصفحة بنفس ترقيم المصحف (' + (q ? arNum(q.page_count) : '٦٠٤') + ' صفحة).</div>' +
       '<div style="display:flex;gap:8px"><input id="fJump" inputmode="numeric" placeholder="رقم الصفحة" style="flex:1;font-family:inherit;font-size:.95rem;padding:9px;border:1px solid var(--line);border-radius:10px">' +
       '<button class="primary" id="fGo">انتقال</button></div>' +
-      '<div id="fHint" class="muted" style="font-size:.75rem;margin-top:6px">' + (r && r.hasText ? 'ترقيم ' + r.name : 'اختر رواية لها نص أولًا من «القراءات».') + '</div></div>' +
+      '<div id="fHint" class="muted" style="font-size:.75rem;margin-top:6px">' + idxNote + (r && r.hasText ? '' : ' — للانتقال في مصحف رواية معينة اخترها من «القراءات».') + '</div></div>' +
     '<div class="card"><h2>السور</h2>' +
       '<input id="fFilter" placeholder="ابحث باسم السورة أو رقمها" style="width:100%;font-family:inherit;font-size:.9rem;padding:9px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px">' +
       '<div id="fList">' + list.map((s) => {
@@ -1931,7 +1932,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 26;
+const APP_VERSION = 27;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
