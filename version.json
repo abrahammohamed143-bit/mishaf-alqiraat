@@ -1,5 +1,5 @@
 {
- "version": 24,
+ "version": 25,
  "apk": "https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk",
- "notes": "نسخة ٢٤: أيقونة الروايات صارت مصحفًا مفتوحًا بدل شكل كان يشبه المربعين."
+ "notes": "نسخة ٢٥: قسمان جديدان — أصول الروايات (موقف كل رواية بنصّ من المصدر) والتجويد النظري (قواعد عامة من كتابين منشورين)."
 }

@@ -602,7 +602,7 @@ function render(view, opts) {
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
-    prayer: viewPrayer, qibla: viewQibla, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj, mushaf: viewMushaf,
+    prayer: viewPrayer, qibla: viewQibla, usool: viewUsool, usoolTopic: viewUsoolTopic, tajweed: viewTajweed, tajweedTopic: viewTajweedTopic, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj, mushaf: viewMushaf,
   }[view];
   if (!f) return;
   f(opts || {});
@@ -636,6 +636,8 @@ function viewHome() {
       <button class="tile" data-go="notes"><b class="ico">${icon('note',24)}</b>ملاحظاتي</button>
       <button class="tile" data-go="lessons"><b class="ico">${icon('play',24)}</b>دروس القراءات</button>
       <button class="tile" data-go="hajj"><b class="ico">${icon('kaaba',24)}</b>الحج والعمرة</button>
+      <button class="tile" data-go="usool"><b class="ico">${icon('book',24)}</b>أصول الروايات</button>
+      <button class="tile" data-go="tajweed"><b class="ico">${icon('bookOpen',24)}</b>التجويد النظري</button>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>عن التطبيق</h2>
@@ -947,6 +949,84 @@ async function showLayer(layer, sn, ayah, hn) {
 function surahLabel(n) { return 'سورة ' + n; }
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') $('#sheet').classList.add('hidden'); });
+
+
+/* ============================ أصول الروايات ============================ */
+function srcLine(book, chapter) {
+  const parts = [book.name];
+  if (book.author) parts.push(book.author);
+  if (book.investigator) parts.push('تحقيق: ' + book.investigator);
+  if (book.publisher) parts.push(book.publisher);
+  if (book.edition) parts.push('الطبعة ' + book.edition);
+  return '<div class="muted" style="font-size:.7rem;margin-top:6px">المصدر: ' + parts.join(' — ') +
+    (chapter ? ' — ' + chapter : '') + '</div>';
+}
+async function viewUsool() {
+  setTitle('أصول الروايات');
+  appEl.innerHTML = '<div class="spinner">…</div>';
+  let d;
+  try { d = await getJSON('data/usool.json'); } catch (e) { appEl.innerHTML = '<div class="note">تعذّر تحميل القسم.</div>'; return; }
+  appEl.innerHTML = '<div class="note" style="margin-bottom:12px">هذا القسم للفرق بين الروايات في الأصول: كل موضوع تحته بطاقة لكل رواية بما ذكره المصدر عنها نصًّا. وهو غير قسم «التجويد النظري» الذي يشرح القاعدة العامة.</div>' +
+    d.topics.map((t) => '<div class="card">' +
+      '<h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + t.title + '</span><span class="muted" style="font-size:.75rem">' + t.cards.filter((c) => c.text).length + '/' + t.cards.length + ' رواية</span></h2>' +
+      '<div class="muted" style="font-size:.78rem;margin-bottom:8px">' + t.chapters.join(' · ') + '</div>' +
+      '<button class="ghost" data-utopic="' + t.id + '" style="padding:7px 12px">فتح الموضوع</button></div>').join('') +
+    '<div class="card"><h2>المصدر</h2>' +
+      '<div class="muted" style="font-size:.8rem">' + d.book.name + '</div>' +
+      '<div class="muted" style="font-size:.75rem">' + d.book.author + (d.book.investigator ? ' — تحقيق: ' + d.book.investigator : '') + '</div>' +
+      '<div class="muted" style="font-size:.75rem">' + d.book.publisher + (d.book.edition ? ' — الطبعة ' + d.book.edition : '') + '</div>' +
+      '<div class="muted" style="font-size:.72rem;word-break:break-all">' + d.book.site + ' — ' + d.book.url + '</div></div>';
+  appEl.querySelectorAll('[data-utopic]').forEach((b) => b.addEventListener('click', () => {
+    S.usoolId = b.dataset.utopic; nav('usoolTopic');
+  }));
+}
+async function viewUsoolTopic() {
+  let d;
+  try { d = await getJSON('data/usool.json'); } catch (e) { appEl.innerHTML = '<div class="note">تعذّر التحميل.</div>'; return; }
+  const t = d.topics.find((x) => x.id === S.usoolId) || d.topics[0];
+  setTitle(t.title);
+  const withText = t.cards.filter((c) => c.text);
+  appEl.innerHTML = '<div class="note" style="margin-bottom:12px">«' + t.title + '» — ' + t.chapters.join(' · ') + '. النصوص مقتبسة كما هي من المصدر، وما لم يذكره المصدر مكتوب صريحًا أنه يحتاج مراجعة شيخ.</div>' +
+    t.cards.map((c) => '<div class="card" style="padding:12px">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:.95rem">' + c.riwaya + '</b>' +
+      (c.text && /اختلف|الخلاف|بخلف/.test(c.text) ? '<span class="badge" style="font-size:.65rem;background:#f4ece2;color:#8a6a3a">المصدر يذكر خلافًا</span>' : '') + '</div>' +
+      (c.text ? '<div style="font-size:.92rem;line-height:1.85;margin-top:6px">' + c.text + '</div>'
+              : '<div class="muted" style="font-size:.85rem;margin-top:6px">لم يذكر المصدر هذه الرواية في هذا الباب — تحتاج مراجعة شيخ.</div>') +
+      srcLine(d.book, t.chapters[0]) + '</div>').join('') +
+    '<div class="muted" style="font-size:.75rem;margin:6px 0 20px">روابط المصدر: <span style="word-break:break-all">' + d.book.url + '</span> — روايات ذُكرت: ' + withText.length + ' من ' + t.cards.length + '.</div>';
+}
+
+/* ============================ التجويد النظري ============================ */
+async function viewTajweed() {
+  setTitle('التجويد النظري');
+  appEl.innerHTML = '<div class="spinner">…</div>';
+  let d;
+  try { d = await getJSON('data/tajweed.json'); } catch (e) { appEl.innerHTML = '<div class="note">تعذّر تحميل القسم.</div>'; return; }
+  appEl.innerHTML = '<div class="note" style="margin-bottom:12px">قواعد عامة لكل قارئ، من كتابين منشورين، وليست أحكامًا خاصة برواية. أحكام كل رواية على حدة في قسم «أصول الروايات».</div>' +
+    d.topics.map((t) => '<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + t.title + '</span><span class="muted" style="font-size:.72rem">' + t.book + '</span></h2>' +
+      '<div style="font-size:.9rem;line-height:1.8">' + (t.paragraphs[0] || '').slice(0, 150) + '…</div>' +
+      '<button class="ghost" data-ttopic="' + t.id + '" style="padding:7px 12px;margin-top:8px">اقرأ الموضوع</button></div>').join('') +
+    '<div class="card"><h2>المصادر</h2>' + d.sources.map((s) => '<div style="margin-bottom:10px"><div>' + s.name + '</div>' +
+      '<div class="muted" style="font-size:.75rem">' + s.author + (s.investigator ? ' — تحقيق: ' + s.investigator : '') + (s.publisher ? ' — ' + s.publisher : '') + (s.edition ? ' — الطبعة ' + s.edition : '') + '</div>' +
+      '<div class="muted" style="font-size:.72rem;word-break:break-all">' + s.site + ' — ' + s.url + '</div></div>').join('') + '</div>';
+  appEl.querySelectorAll('[data-ttopic]').forEach((b) => b.addEventListener('click', () => {
+    S.tajweedId = b.dataset.ttopic; nav('tajweedTopic');
+  }));
+}
+async function viewTajweedTopic() {
+  let d;
+  try { d = await getJSON('data/tajweed.json'); } catch (e) { appEl.innerHTML = '<div class="note">تعذّر التحميل.</div>'; return; }
+  const t = d.topics.find((x) => x.id === S.tajweedId) || d.topics[0];
+  const src = d.sources.find((s) => s.name === t.book) || { name: t.book };
+  setTitle(t.title);
+  appEl.innerHTML = '<div class="card"><h2>' + t.title + '</h2>' +
+      t.paragraphs.map((p) => '<p style="font-size:.95rem;line-height:1.9;margin:0 0 8px">' + p + '</p>').join('') +
+      srcLine(src, t.chapter) + '</div>' +
+    (t.examples && t.examples.length ? '<div class="card"><h2>أمثلة من المصدر</h2>' +
+      t.examples.map((e) => '<p style="font-size:.92rem;line-height:1.9;margin:0 0 8px">' + e + '</p>').join('') +
+      '<div class="muted" style="font-size:.72rem">الأمثلة منقولة كما هي من المصدر نفسه.</div></div>' : '') +
+    '<div class="note">هذه القواعد عامة. أما اختلاف الروايات في الأصول (المدود، الإمالة، الهمزات…) فمكانه قسم «أصول الروايات».</div>';
+}
 
 /* ============================ القبلة ============================ */
 const KAABA = { lat: 21.4225, lng: 39.8262 };
@@ -1560,7 +1640,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 24;
+const APP_VERSION = 25;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
