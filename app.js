@@ -563,12 +563,13 @@ document.querySelectorAll('.tab').forEach((b) => {
 });
 
 function render(view, opts) {
+  if (S.view === 'qibla' && view !== 'qibla') stopQiblaWatch();
   S.view = view;
-  showBack(view !== 'home' && view !== 'qiraat' && view !== 'prayer' && view !== 'adhkar' && view !== 'tasbih');
+  showBack(view !== 'home' && view !== 'qiraat' && view !== 'prayer' && view !== 'qibla' && view !== 'adhkar' && view !== 'tasbih');
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
-    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj, mushaf: viewMushaf,
+    prayer: viewPrayer, qibla: viewQibla, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj, mushaf: viewMushaf,
   }[view];
   if (!f) return;
   f(opts || {});
@@ -596,6 +597,7 @@ function viewHome() {
     <div class="grid">
       <button class="tile" data-go="qiraat"><b>۩</b>الروايات العشر</button>
       <button class="tile" data-go="prayer"><b>☾</b>مواقيت الصلاة</button>
+      <button class="tile" data-go="qibla"><b>⌖</b>القبلة</button>
       <button class="tile" data-go="adhkar"><b>❁</b>الأذكار</button>
       <button class="tile" data-go="tasbih"><b>◎</b>التسبيح</button>
       <button class="tile" data-go="notes"><b>✎</b>ملاحظاتي</button>
@@ -912,6 +914,113 @@ async function showLayer(layer, sn, ayah, hn) {
 function surahLabel(n) { return 'سورة ' + n; }
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') $('#sheet').classList.add('hidden'); });
+
+/* ============================ القبلة ============================ */
+const KAABA = { lat: 21.4225, lng: 39.8262 };
+function qiblaBearing(lat, lng) {
+  const rad = (d) => d * Math.PI / 180, deg = (r) => r * 180 / Math.PI;
+  const p1 = rad(lat), p2 = rad(KAABA.lat), dl = rad(KAABA.lng - lng);
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+function kaabaDistanceKm(lat, lng) {
+  const rad = (d) => d * Math.PI / 180;
+  const R = 6371, dLat = rad(KAABA.lat - lat), dLng = rad(KAABA.lng - lng);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat)) * Math.cos(rad(KAABA.lat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(a))));
+}
+function cardinalAr(d) {
+  const names = ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'];
+  return names[Math.round(((d % 360) + 360) % 360 / 45) % 8];
+}
+let qiblaWatch = { evt: null, handler: null, heading: null };
+function stopQiblaWatch() {
+  if (qiblaWatch.handler) { try { window.removeEventListener(qiblaWatch.evt, qiblaWatch.handler, true); } catch (e) {} }
+  qiblaWatch = { evt: null, handler: null, heading: null };
+}
+function compassSupported() {
+  return typeof window.DeviceOrientationEvent !== 'undefined' || 'ondeviceorientationabsolute' in window;
+}
+function startQiblaWatch(onHeading, onNone) {
+  stopQiblaWatch();
+  if (!compassSupported()) { onNone('unsupported'); return; }
+  const evt = ('ondeviceorientationabsolute' in window) ? 'deviceorientationabsolute' : 'deviceorientation';
+  let got = false;
+  const handler = (e) => {
+    let d = null;
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) d = e.webkitCompassHeading;
+    else if (typeof e.alpha === 'number' && e.alpha !== null && !isNaN(e.alpha)) d = (360 - e.alpha) % 360;
+    if (d === null) return;
+    got = true; qiblaWatch.heading = d; onHeading(d);
+  };
+  qiblaWatch.evt = evt; qiblaWatch.handler = handler;
+  window.addEventListener(evt, handler, true);
+  setTimeout(() => { if (!got) onNone('silent'); }, 2500);
+}
+function viewQibla() {
+  setTitle('القبلة');
+  const st = prayerSettings();
+  const bearing = qiblaBearing(st.lat, st.lng);
+  const dist = kaabaDistanceKm(st.lat, st.lng);
+  const where = st.mode === 'gps' ? 'موقعك الحالي' : (st.city + ' — ' + st.country);
+  appEl.innerHTML = `
+    <div class="card hero">
+      <div class="muted">${where}</div>
+      <div style="font-size:1.7rem;font-weight:800;margin-top:4px">${Math.round(bearing)}°</div>
+      <div class="muted">اتجاه الكعبة: ${cardinalAr(bearing)} · المسافة التقديرية ${dist.toLocaleString('ar-EG')} كم</div>
+    </div>
+    <div class="card">
+      <div class="q-wrap">
+        <div class="q-dial" id="qDial">
+          <span class="q-lbl q-n">ش</span><span class="q-lbl q-e">ق</span><span class="q-lbl q-s">ج</span><span class="q-lbl q-w">غ</span>
+          <div class="q-needle" id="qNeedle"><div class="q-arrow"></div><div class="q-kaaba">🕋</div></div>
+        </div>
+      </div>
+      <div id="qStatus" class="muted" style="text-align:center;margin-top:6px">جارٍ تجربة بوصلة الجهاز…</div>
+      <div id="qNote"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="ghost" id="btnCompass">تفعيل البوصلة</button>
+        <button class="ghost" id="btnLoc">تحديث موقعي</button>
+      </div>
+      <p class="muted" style="font-size:.78rem;margin:10px 0 0">الحساب يجري داخل التطبيق من إحداثيات موقعك إلى إحداثيات الكعبة، ويعمل بلا إنترنت.</p>
+    </div>
+    <div class="card">
+      <h2>لو البوصلة مش متاحة</h2>
+      <p class="muted" style="margin:0;font-size:.9rem">وجّه أعلى الشاشة ناحية ${cardinalAr(0)} (الشمال)، ثم لف التليفون حتى يقابل السهم أعلى الشاشة — ساعتها تكون متجهًا إلى القبلة (${Math.round(bearing)}° ${cardinalAr(bearing)}). ولو معاك بوصلة يدوية، اضبط الشمال ثم اتجه ${Math.round(bearing)}° من الشمال مع عقارب الساعة.</p>
+    </div>`;
+  const needle = appEl.querySelector('#qNeedle');
+  const status = appEl.querySelector('#qStatus');
+  const note = appEl.querySelector('#qNote');
+  const paint = (heading) => {
+    // البوصلة تعمل: السهم بيدور بفرق الاتجاه عن اتجاه الجهاز
+    needle.style.transform = 'rotate(' + (bearing - heading) + 'deg)';
+    status.textContent = 'اتجاه الجهاز الآن ' + Math.round(heading) + '° — السهم يشير إلى القبلة';
+  };
+  const fallback = (why) => {
+    needle.style.transform = 'rotate(' + bearing + 'deg)';
+    status.textContent = 'البوصلة غير متاحة' + (why === 'unsupported' ? ' (الجهاز لا يدعم مستشعر الاتجاه)' : ' (لم يصل قراءة من المستشعر)') + ' — السهم مثبَّت على الشمال في أعلى الشاشة';
+    note.innerHTML = '<div class="note">اقرأ الاتجاه من الرقم: <b>' + Math.round(bearing) + '° ' + cardinalAr(bearing) + '</b> من الشمال مع عقارب الساعة. البوصلة الحيّة تحتاج مستشعر اتجاه في الجهاز وإذن من النظام.</div>';
+  };
+  startQiblaWatch(paint, fallback);
+  appEl.querySelector('#btnCompass').addEventListener('click', async () => {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') { fallback('denied'); note.innerHTML = '<div class="note">لم يُسمح باستخدام البوصلة. الاتجاه لسه ظاهر بالرقم: <b>' + Math.round(bearing) + '° ' + cardinalAr(bearing) + '</b>.</div>'; return; }
+      }
+    } catch (e) {}
+    startQiblaWatch(paint, fallback);
+  });
+  appEl.querySelector('#btnLoc').addEventListener('click', () => {
+    if (!navigator.geolocation) { showToast('الجهاز لا يدعم تحديد الموقع.'); return; }
+    showToast('جاري تحديد موقعك…');
+    navigator.geolocation.getCurrentPosition((pos) => {
+      LS.set('prayer', Object.assign(prayerSettings(), { mode: 'gps', lat: pos.coords.latitude, lng: pos.coords.longitude }));
+      render('qibla', { skipPush: true });
+    }, () => showToast('تعذّر الحصول على الموقع. استخدم مدينة من قسم المواقيت.'), { timeout: 12000, maximumAge: 60000 });
+  });
+}
 
 /* ============================ المواقيت ============================ */
 function viewPrayer() {
@@ -1415,7 +1524,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 18;
+const APP_VERSION = 19;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {

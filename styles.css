@@ -126,3 +126,20 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .update-bar #updX{background:transparent;color:#cbd6cf}
 
 .m-page.font-warsh{font-family:"QuranWarsh","AppArabic","Noto Naskh Arabic",serif}
+
+/* ============================ القبلة ============================ */
+.q-wrap{display:flex;justify-content:center;padding:8px 0 2px}
+.q-dial{position:relative;width:228px;height:228px;border-radius:50%;
+  background:radial-gradient(circle at 50% 42%,#fffdf7 0%,#f7f2e5 68%,#efe7d3 100%);
+  border:2px solid var(--gold);box-shadow:inset 0 2px 12px rgba(0,0,0,.06)}
+.q-dial:before{content:"";position:absolute;inset:16px;border-radius:50%;border:1px dashed rgba(13,59,46,.18)}
+.q-lbl{position:absolute;font-size:.85rem;font-weight:700;color:var(--muted)}
+.q-n{top:6px;left:50%;transform:translateX(-50%)}
+.q-e{right:9px;top:50%;transform:translateY(-50%)}
+.q-s{bottom:6px;left:50%;transform:translateX(-50%)}
+.q-w{left:9px;top:50%;transform:translateY(-50%)}
+.q-needle{position:absolute;inset:0;transform-origin:50% 50%;transition:transform .12s linear}
+.q-arrow{position:absolute;left:50%;top:30px;margin-left:-9px;width:0;height:0;
+  border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:78px solid var(--gold)}
+.q-kaaba{position:absolute;left:50%;top:4px;transform:translateX(-50%);font-size:1.05rem;line-height:1}
+.q-dot{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--ink);opacity:.55}
