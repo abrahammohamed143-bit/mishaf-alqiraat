@@ -206,6 +206,7 @@ const A = new Audio();
 A.preload = 'none';
 let audioState = { riwaya: null, surah: null, mode: 'surah', ayah: 1, reciter: null, playing: false };
 let audioTick = null;
+let loadedKey = null; // riwaya:surah:mode:ayah للمقطع المحمّل فعلاً
 
 function pad3(n) { return String(n).padStart(3, '0'); }
 function recitersFor(label) {
@@ -235,6 +236,7 @@ function loadPos(riwaya, surah) {
 function stopAudio() {
   try { A.pause(); } catch (e) {}
   A.removeAttribute('src'); A.load();
+  loadedKey = null;
   audioState.playing = false;
   clearInterval(audioTick); audioTick = null;
   document.querySelectorAll('.ayah.playing').forEach((x) => x.classList.remove('playing'));
@@ -248,8 +250,12 @@ function playAt(riwayaLabel, surah, ayah, mode, reciter) {
   if (mode === 'ayah' && !rec.perAyah) mode = 'surah';
   if (mode === 'surah' && !rec.perSurah) mode = 'ayah';
   audioState = Object.assign(audioState, { riwaya: riwayaLabel, surah, ayah, mode, reciter: rec });
-  A.src = audioUrl(rec, mode, surah, ayah);
-  try { A.currentTime = 0; } catch (e) {}
+  const url = audioUrl(rec, mode, surah, ayah);
+  // تصفير حقيقي للعنصر قبل تحميل مقطع آخر: لو تركنا الموضع القديم ظهر «الموضع أكبر من المدة»
+  try { A.pause(); } catch (e) {}
+  A.removeAttribute('src'); A.load();
+  loadedKey = riwayaLabel + ':' + surah + ':' + mode + ':' + (mode === 'ayah' ? ayah : 0);
+  A.src = url;
   A.play().then(() => { audioState.playing = true; updatePlayerBar(); }).catch(() => showToast('تعذّر تشغيل التلاوة.'));
   if (!audioTick) audioTick = setInterval(updatePlayerBar, 500);
   highlightAyah();
@@ -284,13 +290,20 @@ function updatePlayerBar() {
   if (!bar) return;
   const play = bar.querySelector('[data-p="toggle"]');
   if (play) play.textContent = A.paused ? '▶' : '⏸';
+  const pageKey = S.riwaya && S.surah ? (S.riwaya.rawisKey + ':' + S.surah + ':') : null;
+  const onThisPage = !pageKey || !loadedKey || loadedKey.indexOf(pageKey) === 0;
   const seek = bar.querySelector('[data-p="seek"]');
-  if (seek && A.duration) { seek.max = Math.floor(A.duration); seek.value = Math.floor(A.currentTime); }
+  if (seek && onThisPage && isFinite(A.duration) && A.duration > 0) {
+    seek.max = Math.floor(A.duration); seek.value = Math.min(Math.floor(A.currentTime || 0), Math.floor(A.duration));
+  }
   const t = bar.querySelector('[data-p="time"]');
   if (t) {
-    const dur = isFinite(A.duration) ? A.duration : 0;
-    const cur = Math.min(A.currentTime || 0, dur || A.currentTime || 0);
-    t.textContent = fmtSec(cur) + ' / ' + (dur ? fmtSec(dur) : '—');
+    if (!onThisPage) { t.textContent = '0:00 / —'; }
+    else {
+      const dur = isFinite(A.duration) && A.duration > 0 ? A.duration : 0;
+      const cur = dur ? Math.min(A.currentTime || 0, dur) : (A.currentTime || 0);
+      t.textContent = fmtSec(cur) + ' / ' + (dur ? fmtSec(dur) : '—');
+    }
   }
   const now = bar.querySelector('[data-p="now"]');
   if (now) now.textContent = audioState.mode === 'ayah' ? ('الآية ' + audioState.ayah) : 'السورة كاملة';
@@ -315,7 +328,7 @@ function playerBarHTML() {
   return `<div class="card" id="player">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <div><b>التلاوة</b> <span class="muted" data-p="now">${audioState.mode === 'ayah' ? 'الآية ' + audioState.ayah : 'السورة كاملة'}</span></div>
-      <span class="muted" style="font-size:.78rem" data-p="time">0:00 / —</span>
+      <span class="muted" style="font-size:.78rem;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums" data-p="time">0:00 / —</span>
     </div>
     <div class="muted" style="font-size:.8rem;margin:2px 0 6px">${rec.reciter} — ${rec.perAyah ? 'آية آية' : 'سورة سورة'} · ${rec.surahs} سورة · عبر ${rec.source === 'mp3quran' ? 'mp3quran.net' : 'الموسوعة القرآنية'}</div>
     ${recitersFor(S.riwaya.rawisKey).length > 1 ? `<label class="field" style="margin-bottom:8px">القارئ
@@ -749,7 +762,16 @@ async function viewReader() {
   const rb = appEl.querySelector('#resume');
   if (rb) rb.addEventListener('click', () => {
     playAt(r.rawisKey, sn, pos.ayah, pos.mode);
-    setTimeout(() => { if (pos.time) A.currentTime = pos.time; }, 700);
+    const wantKey = loadedKey;
+    const restore = () => {
+      if (loadedKey !== wantKey) return;
+      const dur = isFinite(A.duration) && A.duration > 0 ? A.duration : 0;
+      if (!pos.time || !dur) return;
+      A.currentTime = Math.max(0, Math.min(pos.time, dur - 1));
+      updatePlayerBar();
+    };
+    A.addEventListener('loadedmetadata', restore, { once: true });
+    setTimeout(restore, 1200);
   });
   bindPlayer(appEl);
   if (audioState.playing) updatePlayerBar();
@@ -1349,7 +1371,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 14;
+const APP_VERSION = 15;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {

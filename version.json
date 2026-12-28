@@ -1,5 +1,5 @@
 {
- "version": 14,
+ "version": 15,
  "apk": "https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk",
- "notes": "نسخة ١٤: خطوط عربية مضمّنة داخل التطبيق (إصلاح ظهور المربعات)، وإصلاح عدّاد زمن التلاوة."
+ "notes": "نسخة ١٥: إصلاح عرض زمن التلاوة (الموضع/المدة) وتصفير المشغّل عند تغيير السورة أو القارئ."
 }
