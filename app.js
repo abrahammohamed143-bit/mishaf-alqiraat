@@ -1344,7 +1344,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
