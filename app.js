@@ -774,7 +774,11 @@ async function viewReader() {
   const pos = loadPos(r.rawisKey, sn);
   const rec = chosenReciter(r.rawisKey);
   const defMode = rec && rec.perAyah ? 'ayah' : 'surah';
-  audioState = { riwaya: r.rawisKey, surah: sn, mode: pos ? pos.mode : defMode, ayah: pos ? pos.ayah : 1, reciter: rec, playing: false };
+  // لو المقطع الشغّال بالفعل لنفس الرواية والسورة، منصفّرش حالته: العنوان لازم يوصف اللي بيشتغل فعلًا
+  const keepTrack = loadedKey && loadedKey.indexOf(r.rawisKey + ':' + sn + ':') === 0;
+  if (!keepTrack) {
+    audioState = { riwaya: r.rawisKey, surah: sn, mode: pos ? pos.mode : defMode, ayah: pos ? pos.ayah : 1, reciter: rec, playing: false, single: false };
+  }
   appEl.innerHTML = `
     ${playerBarHTML()}
     ${pos ? `<div class="muted" style="font-size:.78rem;margin:-4px 0 8px">آخر موضع: ${pos.mode === 'ayah' ? 'الآية ' + pos.ayah : 'السورة'} · <button class="ghost" id="resume" style="padding:2px 8px;font-size:.75rem">متابعة</button></div>` : ''}
@@ -1411,7 +1415,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 17;
+const APP_VERSION = 18;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {

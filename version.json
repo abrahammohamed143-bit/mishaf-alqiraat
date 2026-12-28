@@ -1,5 +1,5 @@
 {
- "version": 17,
+ "version": 18,
  "apk": "https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk",
- "notes": "نسخة ١٧: قارئ تلاوة الآية صار الافتراضي في كل رواية، وقائمة القراء توضح آية آية أو سورة كاملة، وزر تلاوة الآية يعرض البديل بضغطة واحدة."
+ "notes": "نسخة ١٨: عنوان المشغّل يوصف المقطع الشغّال فعلًا بعد تغيير القارئ أو إعادة رسم الصفحة."
 }
