@@ -42,8 +42,8 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp index.html app.js styles.css manifest.webmanifest sw.js android/app/src/main/assets/
-          rm -rf android/app/src/main/assets/data android/app/src/main/assets/icons
-          cp -R data icons android/app/src/main/assets/
+          rm -rf android/app/src/main/assets/data android/app/src/main/assets/icons android/app/src/main/assets/fonts
+          cp -R data icons fonts android/app/src/main/assets/
           test -f android/app/src/main/assets/index.html
           test -f android/app/src/main/assets/app.js
           test -f android/app/src/main/assets/data/catalog.json
@@ -55,6 +55,9 @@ jobs:
           test -f android/app/src/main/assets/data/similar/2.json
           test -f android/app/src/main/assets/data/adhkar.json
           test -f android/app/src/main/assets/icons/icon-512.png
+          test -f android/app/src/main/assets/fonts/UthmanicHafs-v-3.0.woff2
+          test -f android/app/src/main/assets/fonts/UthmanicWarsh-v-3.0.woff2
+          test -f android/app/src/main/assets/fonts/noto-naskh-0.woff2
           echo "data files: $(find android/app/src/main/assets/data -type f | wc -l)"
 
       - name: Build APK
@@ -66,7 +69,7 @@ jobs:
 
       - name: Check APK contents
         run: |
-          unzip -l mishaf-qiraat.apk | grep -E "assets/(index.html|app.js|data/quran-warsh.json|data/tafsir/1.json)" || { echo "assets missing from APK"; exit 1; }
+          unzip -l mishaf-qiraat.apk | grep -E "assets/(index.html|app.js|data/quran-warsh.json|fonts/UthmanicHafs-v-3.0.woff2)" || { echo "assets missing from APK"; exit 1; }
           ls -lh mishaf-qiraat.apk
 
       - name: Publish downloadable APK release

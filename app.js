@@ -249,6 +249,7 @@ function playAt(riwayaLabel, surah, ayah, mode, reciter) {
   if (mode === 'surah' && !rec.perSurah) mode = 'ayah';
   audioState = Object.assign(audioState, { riwaya: riwayaLabel, surah, ayah, mode, reciter: rec });
   A.src = audioUrl(rec, mode, surah, ayah);
+  try { A.currentTime = 0; } catch (e) {}
   A.play().then(() => { audioState.playing = true; updatePlayerBar(); }).catch(() => showToast('تعذّر تشغيل التلاوة.'));
   if (!audioTick) audioTick = setInterval(updatePlayerBar, 500);
   highlightAyah();
@@ -286,7 +287,11 @@ function updatePlayerBar() {
   const seek = bar.querySelector('[data-p="seek"]');
   if (seek && A.duration) { seek.max = Math.floor(A.duration); seek.value = Math.floor(A.currentTime); }
   const t = bar.querySelector('[data-p="time"]');
-  if (t) t.textContent = fmtSec(A.currentTime) + ' / ' + (A.duration ? fmtSec(A.duration) : '—');
+  if (t) {
+    const dur = isFinite(A.duration) ? A.duration : 0;
+    const cur = Math.min(A.currentTime || 0, dur || A.currentTime || 0);
+    t.textContent = fmtSec(cur) + ' / ' + (dur ? fmtSec(dur) : '—');
+  }
   const now = bar.querySelector('[data-p="now"]');
   if (now) now.textContent = audioState.mode === 'ayah' ? ('الآية ' + audioState.ayah) : 'السورة كاملة';
   savePosThrottled();
@@ -1286,7 +1291,7 @@ async function viewMushaf() {
       <span class="muted">صفحة ${arNum(page)} من ${arNum(q.page_count)}</span>
       <button class="ghost" id="mNext">التالية ›</button>
     </div>
-    <div class="m-page">${html.join('')}
+    <div class="m-page ${r.key === 'warsh' ? 'font-warsh' : ''}">${html.join('')}
       <div class="m-page-foot">${arNum(page)}</div>
     </div>
     <div class="muted" style="font-size:.75rem;text-align:center;margin:8px 0">
@@ -1344,7 +1349,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {

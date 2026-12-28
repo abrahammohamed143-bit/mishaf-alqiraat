@@ -1,6 +1,6 @@
 /* كاش التطبيق: الصفحة والسكربت من الشبكة أولًا (حتى تصل التحديثات)، والبيانات من الكاش أولًا. */
-const CACHE = 'mishaf-v13';
-const SHELL = ['./', 'index.html', 'app.js?v=13', 'styles.css?v=13', 'manifest.webmanifest', 'data/catalog.json', 'data/audio.json', 'version.json'];
+const CACHE = 'mishaf-v14';
+const SHELL = ['./', 'index.html', 'app.js?v=14', 'styles.css?v=14', 'manifest.webmanifest', 'data/catalog.json', 'data/audio.json', 'version.json', 'fonts/UthmanicHafs-v-3.0.woff2', 'fonts/UthmanicWarsh-v-3.0.woff2', 'fonts/noto-naskh-0.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));

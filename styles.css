@@ -1,3 +1,9 @@
+
+/* خطوط مضمّنة داخل التطبيق — لا تعتمد على أي CDN */
+@font-face{font-family:'AppArabic';src:url('fonts/noto-naskh-0.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'QuranHafs';src:url('fonts/UthmanicHafs-v-3.0.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'QuranWarsh';src:url('fonts/UthmanicWarsh-v-3.0.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+
 :root{
   --bg:#f7f4ec; --card:#ffffff; --ink:#1f2a24; --muted:#6b7a72;
   --green:#0d3b2e; --green-2:#155843; --gold:#b08d3f; --line:#e3ddcd;
@@ -5,7 +11,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
-  font-family:"Segoe UI","Noto Naskh Arabic","Traditional Arabic",Tahoma,system-ui,sans-serif;
+  font-family:"AppArabic","Noto Naskh Arabic","Droid Arabic Naskh","Noto Sans Arabic",Tahoma,system-ui,sans-serif;
   font-size:16px;line-height:1.7}
 body{padding-bottom:72px;padding-top:env(safe-area-inset-top)}
 .hidden{display:none!important}
@@ -49,13 +55,13 @@ label.field>*{margin-top:4px}
   font-family:inherit;font-size:.85rem;cursor:pointer;color:var(--ink)}
 .surah-grid button small{display:block;color:var(--muted);font-size:.7rem}
 .ayah{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
-.ayah .txt{font-family:"KFGQPC Uthmanic Script HAFS","Amiri Quran","Traditional Arabic","Noto Naskh Arabic",serif;
+.ayah .txt{font-family:"QuranHafs","AppArabic","Noto Naskh Arabic","Droid Arabic Naskh",serif;
   font-size:1.45rem;line-height:2.15;color:var(--quran);direction:rtl;text-align:right}
 .ayah .num{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;
   border-radius:50%;border:1px solid var(--gold);color:var(--gold);font-size:.75rem;margin-left:6px;vertical-align:middle}
 .ayah .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .ayah .acts button{font-size:.72rem;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:#fbfaf5;color:var(--muted);font-family:inherit}
-.bismillah{text-align:center;font-family:"Amiri Quran","Traditional Arabic",serif;font-size:1.25rem;color:var(--gold);margin:6px 0 12px}
+.bismillah{text-align:center;font-family:"QuranHafs","AppArabic","Noto Naskh Arabic",serif;font-size:1.25rem;color:var(--gold);margin:6px 0 12px}
 .sheet{position:fixed;inset:0;z-index:40;background:rgba(12,24,18,.45);display:flex;align-items:flex-end}
 .sheet-inner{background:var(--bg);width:100%;max-height:82vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -73,7 +79,7 @@ label.field>*{margin-top:4px}
 .count{font-size:1.1rem;font-weight:700;color:var(--green)}
 .big-count{font-size:3.4rem;font-weight:800;color:var(--green);text-align:center;margin:6px 0;font-variant-numeric:tabular-nums}
 .dhikr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
-.dhikr .t{font-family:"Traditional Arabic","Noto Naskh Arabic",serif;font-size:1.2rem;line-height:2}
+.dhikr .t{font-family:"QuranHafs","AppArabic","Noto Naskh Arabic",serif;font-size:1.2rem;line-height:2}
 .dhikr.done{opacity:.55}
 .note{background:#fdf8ec;border:1px solid #efe3c4;border-radius:14px;padding:12px;font-size:.88rem;line-height:1.8}
 .note b{color:#8a6a3a}
@@ -96,11 +102,11 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .hajj-item:last-child{border-bottom:0}
 .hajj-txt{font-size:.95rem;line-height:1.8;margin:2px 0}
 .hajj-q{background:#f7f4ea;border-right:3px solid var(--gold);border-radius:8px;padding:8px 10px;margin:6px 0;
-  font-family:"Traditional Arabic","Noto Naskh Arabic",serif;font-size:1.1rem;line-height:2}
+  font-family:"QuranHafs","AppArabic","Noto Naskh Arabic",serif;font-size:1.1rem;line-height:2}
 .m-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .m-page{background:#fffdf6;border:1px solid var(--gold);border-radius:10px;padding:22px 18px 14px;
   box-shadow:0 2px 10px rgba(0,0,0,.06);position:relative;min-height:60vh;
-  font-family:"KFGQPC Uthmanic Script HAFS","Amiri Quran","Traditional Arabic","Noto Naskh Arabic",serif;
+  font-family:"QuranHafs","AppArabic","Noto Naskh Arabic","Droid Arabic Naskh",serif;
   font-size:1.5rem;line-height:2.5;text-align:justify;color:var(--quran);direction:rtl}
 .m-page-surah{text-align:center;color:var(--green);border:1px solid var(--gold);border-radius:8px;
   padding:4px 10px;margin:6px auto 10px;width:fit-content;font-size:1.05rem;background:#f7f2e4}
@@ -118,3 +124,5 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .update-bar button{font-family:inherit;font-size:.8rem;border:0;border-radius:10px;padding:7px 12px;cursor:pointer}
 .update-bar #updGo{background:var(--gold);color:#1f2a24;font-weight:700}
 .update-bar #updX{background:transparent;color:#cbd6cf}
+
+.m-page.font-warsh{font-family:"QuranWarsh","AppArabic","Noto Naskh Arabic",serif}
