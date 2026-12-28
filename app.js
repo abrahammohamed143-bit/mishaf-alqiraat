@@ -510,7 +510,7 @@ function render(view, opts) {
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
-    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj,
+    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj, mushaf: viewMushaf,
   }[view];
   if (!f) return;
   f(opts || {});
@@ -604,7 +604,7 @@ function viewRiwaya() {
         <button data-t="usul">الأصول</button>
         <button data-t="tahrirat">التحريرات</button>
       </div>
-      ${r.hasText ? '<button class="ghost" id="tasmeeBtn" style="margin-top:8px">🎧 وضع التسميع</button>' : ''}
+      ${r.hasText ? '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="ghost" id="tasmeeBtn">🎧 وضع التسميع</button><button class="ghost" id="mushafBtn">📖 عرض المصحف (صفحات)</button></div>' : ''}
       <div id="rtab"></div>
     </div>
     ${playerBarHTML()}`;
@@ -618,6 +618,8 @@ function viewRiwaya() {
   bindPlayer(appEl);
   const tb = appEl.querySelector('#tasmeeBtn');
   if (tb) tb.addEventListener('click', () => nav('tasmee'));
+  const mb = appEl.querySelector('#mushafBtn');
+  if (mb) mb.addEventListener('click', () => { S.mushafPage = 1; nav('mushaf'); });
 }
 
 async function riwayaTab(tab, el) {
@@ -1235,6 +1237,82 @@ async function viewHajj() {
     const body = h.nextElementSibling;
     body.classList.toggle('hidden');
   }));
+}
+
+
+/* ============================ عرض المصحف (صفحات) ============================ */
+const AR_DIGITS = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+function arNum(n) { return String(n).split('').map((d) => AR_DIGITS[+d] || d).join(''); }
+
+async function viewMushaf() {
+  const r = S.riwaya;
+  if (!r || !r.hasText) { appEl.innerHTML = '<div class="note">لا يوجد نص مصحف رقمي لهذه الرواية، فلا يمكن عرض صفحاتها.</div>'; return; }
+  const q = await loadQuran(r.key);
+  setTitle('مصحف ' + r.name);
+  const page = S.mushafPage || 1;
+  // اجمع آيات الصفحة من كل السور
+  const items = [];
+  q.surahs.forEach((s) => {
+    s.ayahs.forEach((a) => { if ((a.p || 1) === page) items.push({ s, a }); });
+  });
+  let farsh = {};
+  try { farsh = await getJSON('data/farsh/' + (items[0] ? items[0].s.n : 1) + '.json'); } catch (e) { farsh = {}; }
+  const html = [];
+  let lastSurah = null;
+  items.forEach(({ s, a }) => {
+    if (s.n !== lastSurah) {
+      lastSurah = s.n;
+      html.push(`<div class="m-page-surah">سورة ${s.name.replace('سورة ', '')}</div>`);
+      if (s.n !== 1 && s.n !== 9) html.push(`<div class="m-page-basmalah">${q.bismillah}</div>`);
+    }
+    const hn = Array.isArray(a.h) ? a.h[0] : a.h;
+    const f = hn && farsh[hn] ? farsh[hn] : null;
+    html.push(`<span class="m-ayah ${f ? 'has-diff' : ''}" data-hn="${hn || ''}" data-s="${s.n}" data-a="${a.n}">${a.t}<span class="m-num">${arNum(a.n)}</span></span> `);
+  });
+  appEl.innerHTML = `
+    <div class="m-bar">
+      <button class="ghost" id="mPrev">‹ السابقة</button>
+      <span class="muted">صفحة ${arNum(page)} من ${arNum(q.page_count)}</span>
+      <button class="ghost" id="mNext">التالية ›</button>
+    </div>
+    <div class="m-page">${html.join('')}
+      <div class="m-page-foot">${arNum(page)}</div>
+    </div>
+    <div class="muted" style="font-size:.75rem;text-align:center;margin:8px 0">
+      حدود الصفحات وأرقامها من طبعة المصدر (${q.name} — ${q.page_count} صفحة). الآيات المظلَّلة فيها قراءة مختلفة مسجّلة في المصدر؛ اضغط عليها لعرض الأوجه في الهامش.
+    </div>`;
+  appEl.querySelector('#mPrev').addEventListener('click', () => { S.mushafPage = Math.max(1, page - 1); render('mushaf', { skipPush: true }); });
+  appEl.querySelector('#mNext').addEventListener('click', () => { S.mushafPage = Math.min(q.page_count, page + 1); render('mushaf', { skipPush: true }); });
+  appEl.querySelectorAll('.m-ayah.has-diff').forEach((el) => el.addEventListener('click', () => openFarshMargin(el.dataset.s, el.dataset.a, el.dataset.hn)));
+}
+
+async function openFarshMargin(sn, an, hn) {
+  let f;
+  try { f = await getJSON('data/farsh/' + sn + '.json'); } catch (e) { return; }
+  const items = f[hn];
+  if (!items) { showToast('لا توجد قراءات مسجّلة لهذه الآية.'); return; }
+  const q = await loadQuran(S.riwaya.key);
+  const surah = q.surahs.find((x) => x.n === Number(sn));
+  const ayah = surah && surah.ayahs.find((x) => x.n === Number(an));
+  const text = ayah ? ayah.t : '';
+  const body = $('#sheetBody');
+  $('#sheetTitle').textContent = 'هامش القراءات — ' + (surah ? surah.name : '') + ' ' + an;
+  $('#sheet').classList.remove('hidden');
+  body.innerHTML = items.map((it) => {
+    // هل يمكن تحديد الكلمة بدقة؟ نبحث عن العبارة كما وردت في المصدر داخل نص الآية
+    let where = 'داخل الآية';
+    let exact = false;
+    if (it.w && text.indexOf(it.w) >= 0) { exact = true; where = 'الكلمة: ' + it.w; }
+    return `<div class="card" style="padding:10px;margin-bottom:8px">
+      <div class="muted" style="font-size:.75rem">${exact ? 'الموضع محدد بالكلمة' : 'الاختلاف داخل الآية (لم نستطع تحديد الكلمة بيقين)'}</div>
+      <div style="font-size:.9rem;margin:4px 0">${where}</div>
+      ${it.v.map((v) => `<div style="margin:6px 0">
+        <div style="font-size:.95rem">${v.t}</div>
+        <div class="muted" style="font-size:.72rem">${v.r.join(' · ')}</div>
+      </div>`).join('')}
+      <div class="muted" style="font-size:.72rem;color:#8a6a3a">الحكم: غير مذكور في بيانات المصدر — يحتاج مراجعة شيخ.</div>
+    </div>`;
+  }).join('') + `<div class="muted" style="font-size:.75rem">المصدر: «القراءات في كل آية» — الموسوعة القرآنية. النص والأوجه منقولة كما وردت، ولا نُضيف حكمًا من عندنا.</div>`;
 }
 
 /* ============================ المصادر ============================ */
