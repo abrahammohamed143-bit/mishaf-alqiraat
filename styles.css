@@ -141,5 +141,5 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .q-needle{position:absolute;inset:0;transform-origin:50% 50%;transition:transform .12s linear}
 .q-arrow{position:absolute;left:50%;top:30px;margin-left:-9px;width:0;height:0;
   border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:78px solid var(--gold)}
-.q-kaaba{position:absolute;left:50%;top:4px;transform:translateX(-50%);font-size:1.05rem;line-height:1}
+.q-kaaba{position:absolute;left:50%;top:2px;transform:translateX(-50%);font-size:1.2rem;line-height:1}
 .q-dot{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--ink);opacity:.55}
