@@ -11,8 +11,8 @@ android {
         minSdk 23
         targetSdk 35
         // رقم البناء ييجي من الـ workflow (رقم التشغيل) عشان كل نسخة تبقى أعلى من اللي قبلها
-        versionCode (project.findProperty('vc') ?: '1').toInteger()
-        versionName (project.findProperty('vn') ?: '1.0')
+        versionCode = ((project.findProperty('vc') ?: '1') as String).toInteger()
+        versionName = (project.findProperty('vn') ?: '1.0') as String
     }
 
     buildTypes {

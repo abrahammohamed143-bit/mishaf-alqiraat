@@ -601,7 +601,7 @@ document.querySelectorAll('.tab').forEach((b) => {
 function render(view, opts) {
   if (S.view === 'qibla' && view !== 'qibla') stopQiblaWatch();
   S.view = view;
-  showBack(['home', 'qiraat', 'prayer', 'qibla', 'adhkar', 'tasbih', 'fihris', 'bookmarks', 'settings'].indexOf(view) < 0);
+  showBack(['home', 'mushaf', 'qiraat', 'prayer', 'qibla', 'adhkar', 'tasbih', 'fihris', 'bookmarks', 'settings'].indexOf(view) < 0);
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
@@ -631,6 +631,7 @@ function viewHome() {
         <div class="muted">بعد ${fmtDur(np.mins)} · ${st.city}</div>` : ''}
     </div>
     <div class="grid">
+      <button class="tile" data-go="mushaf"><b class="ico">${icon('bookOpen',24)}</b>المصحف</button>
       <button class="tile" data-go="qiraat"><b class="ico">${icon('book',24)}</b>القراءات</button>
       <button class="tile" data-go="prayer"><b class="ico">${icon('moon',24)}</b>مواقيت الصلاة</button>
       <button class="tile" data-go="qibla"><b class="ico"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.9 8.1 13.5 13.5 8.1 15.9 10.5 10.5Z" fill="currentColor"/></svg></b>القبلة</button>
@@ -649,6 +650,7 @@ function viewHome() {
     </div>`;
   appEl.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x.dataset.tab === b.dataset.go));
+    if (b.dataset.go === 'mushaf') ensureRiwaya();
     render(b.dataset.go);
   }));
 }
@@ -1841,7 +1843,9 @@ async function viewMushaf() {
     return;
   }
   setTitle('مصحف ' + r.name);
-  const page = S.mushafPage || 1;
+  const page = S.mushafPage || (Number(LS.get('mpage', 1)) || 1);
+  S.mushafPage = page;
+  LS.set('mpage', page);
   // اجمع آيات الصفحة من كل السور
   const items = [];
   q.surahs.forEach((s) => {
@@ -1887,6 +1891,7 @@ async function viewMushaf() {
       <button class="ghost" id="mGo">انتقال إلى صفحة</button>
       <button class="ghost" id="mSearchBtn">بحث عن آية</button>
       <button class="ghost" id="mMark">${icon('bookmark',14)} علامة على الصفحة</button>
+      <button class="ghost" id="mSurah">${icon('list',14)} السور</button>
       <button class="ghost" id="mRiwaya">${icon('book',14)} ${r.name}</button>
     </div>
     <div class="m-page ${r.key === 'warsh' ? 'font-warsh' : ''}" style="font-size:${mushafFont()}rem">${html.join('')}
@@ -1911,6 +1916,8 @@ async function viewMushaf() {
   appEl.querySelector('#mSearchBtn').addEventListener('click', () => nav('search'));
   const rwBtn = appEl.querySelector('#mRiwaya');
   if (rwBtn) rwBtn.addEventListener('click', () => nav('qiraat'));
+  const sBtn = appEl.querySelector('#mSurah');
+  if (sBtn) sBtn.addEventListener('click', () => openSurahPicker(q));
   appEl.querySelector('#mMark').addEventListener('click', () => {
     const on = markToggle({ rawisKey: r.rawisKey, name: r.name, qiraa: r.qiraa, page: page, s: 0, a: 0, ts: Date.now() });
     showToast(on ? 'أُضيفت الصفحة ' + arNum(page) + ' إلى العلامات' : 'أُزيلت العلامة');
@@ -1926,6 +1933,23 @@ async function viewMushaf() {
     const el = appEl.querySelector('[data-s="' + S.mushafFocus.s + '"][data-a="' + S.mushafFocus.a + '"]');
     if (el) { el.classList.add('m-focus'); el.scrollIntoView({ block: 'center' }); }
   }
+}
+
+function openSurahPicker(q) {
+  const box = $('#sheetBody');
+  $('#sheetTitle').textContent = 'السور';
+  $('#sheet').classList.remove('hidden');
+  box.innerHTML = '<div class="muted" style="font-size:.78rem;margin-bottom:8px">اختر سورة للانتقال إلى أول صفحة فيها.</div>' +
+    '<div class="sp-grid">' + q.surahs.map((s) => {
+      const p = s.ayahs && s.ayahs[0] ? (s.ayahs[0].p || 1) : 1;
+      return '<button class="sp-item" data-sp="' + p + '"><span>' + s.name.replace('سورة ', '') + '</span><small>' + arNum(p) + '</small></button>';
+    }).join('') + '</div>';
+  box.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => {
+    $('#sheet').classList.add('hidden');
+    S.mushafPage = Number(b.dataset.sp) || 1;
+    S.mushafFocus = null;
+    render('mushaf', { skipPush: true });
+  }));
 }
 
 async function openFarshMargin(sn, an, hn) {
@@ -1975,7 +1999,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 29;
+const APP_VERSION = 30;
 
 window.addEventListener('unhandledrejection', (e) => {
   try { showToast('خطأ: ' + ((e.reason && e.reason.message) ? e.reason.message : String(e.reason))); } catch (_) {}
