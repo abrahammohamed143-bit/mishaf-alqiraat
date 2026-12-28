@@ -934,10 +934,10 @@ function cardinalAr(d) {
   const names = ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'];
   return names[Math.round(((d % 360) + 360) % 360 / 45) % 8];
 }
-let qiblaWatch = { evt: null, handler: null, heading: null };
+let qiblaWatch = { listeners: [], heading: null, absolute: false };
 function stopQiblaWatch() {
-  if (qiblaWatch.handler) { try { window.removeEventListener(qiblaWatch.evt, qiblaWatch.handler, true); } catch (e) {} }
-  qiblaWatch = { evt: null, handler: null, heading: null };
+  (qiblaWatch.listeners || []).forEach((l) => { try { window.removeEventListener(l.evt, l.fn, true); } catch (e) {} });
+  qiblaWatch = { listeners: [], heading: null, absolute: false };
 }
 function compassSupported() {
   return typeof window.DeviceOrientationEvent !== 'undefined' || 'ondeviceorientationabsolute' in window;
@@ -945,17 +945,18 @@ function compassSupported() {
 function startQiblaWatch(onHeading, onNone) {
   stopQiblaWatch();
   if (!compassSupported()) { onNone('unsupported'); return; }
-  const evt = ('ondeviceorientationabsolute' in window) ? 'deviceorientationabsolute' : 'deviceorientation';
   let got = false;
-  const handler = (e) => {
-    let d = null;
-    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) d = e.webkitCompassHeading;
-    else if (typeof e.alpha === 'number' && e.alpha !== null && !isNaN(e.alpha)) d = (360 - e.alpha) % 360;
-    if (d === null) return;
-    got = true; qiblaWatch.heading = d; onHeading(d);
+  const read = (e, assumeAbsolute) => {
+    let deg = null, absolute = assumeAbsolute;
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) { deg = e.webkitCompassHeading; absolute = true; }
+    else if (typeof e.alpha === 'number' && e.alpha !== null && !isNaN(e.alpha)) { deg = (360 - e.alpha) % 360; absolute = absolute || !!e.absolute; }
+    if (deg === null) return;
+    if (!absolute && got) return; // عندنا قراءة مطلقة بالفعل، فالنسبية لا تلغيها
+    got = true; qiblaWatch.heading = deg; qiblaWatch.absolute = absolute;
+    onHeading(deg, absolute);
   };
-  qiblaWatch.evt = evt; qiblaWatch.handler = handler;
-  window.addEventListener(evt, handler, true);
+  const pairs = [['deviceorientationabsolute', (e) => read(e, true)], ['deviceorientation', (e) => read(e, false)]];
+  pairs.forEach(([evt, fn]) => { window.addEventListener(evt, fn, true); qiblaWatch.listeners.push({ evt, fn }); });
   setTimeout(() => { if (!got) onNone('silent'); }, 2500);
 }
 function viewQibla() {
@@ -992,10 +993,12 @@ function viewQibla() {
   const needle = appEl.querySelector('#qNeedle');
   const status = appEl.querySelector('#qStatus');
   const note = appEl.querySelector('#qNote');
-  const paint = (heading) => {
+  const paint = (heading, absolute) => {
     // البوصلة تعمل: السهم بيدور بفرق الاتجاه عن اتجاه الجهاز
     needle.style.transform = 'rotate(' + (bearing - heading) + 'deg)';
-    status.textContent = 'اتجاه الجهاز الآن ' + Math.round(heading) + '° — السهم يشير إلى القبلة';
+    status.textContent = 'اتجاه الجهاز الآن ' + Math.round(heading) + '° — السهم يشير إلى القبلة'
+      + (absolute ? '' : ' (قراءة نسبية: حرّك التليفون على شكل ٨ لمعايرتها)');
+    note.innerHTML = '';
   };
   const fallback = (why) => {
     needle.style.transform = 'rotate(' + bearing + 'deg)';
@@ -1524,7 +1527,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 20;
+const APP_VERSION = 21;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
