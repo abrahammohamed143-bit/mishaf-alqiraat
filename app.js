@@ -224,6 +224,9 @@ const ICON_PATHS = {
   bookOpen: 'M12 5.6C10 4.4 7.4 4.1 4.2 4.1v14.2c3.2 0 5.8.3 7.8 1.5 2-1.2 4.6-1.5 7.8-1.5V4.1c-3.2 0-5.8.3-7.8 1.5zM12 5.6v14.2',
   mic: 'M12 3.4a2.9 2.9 0 0 1 2.9 2.9v4.6a2.9 2.9 0 0 1-5.8 0V6.3A2.9 2.9 0 0 1 12 3.4zM6.8 11.4a5.2 5.2 0 0 0 10.4 0M12 16.6V20',
   compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.9 8.1 13.5 13.5 8.1 15.9 10.5 10.5z',
+  list: 'M5 6.6h14M5 12h14M5 17.4h14',
+  bookmark: 'M7 4.2h10v15.6L12 16l-5 3.8z',
+  gear: 'M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM12 3.4v2M12 18.6v2M4.6 12h2M17.4 12h2M6.7 6.7l1.4 1.4M15.9 15.9l1.4 1.4M17.3 6.7l-1.4 1.4M8.1 15.9l-1.4 1.4',
 };
 const ICON_FILLED = { play: 1, pause: 1, stop: 1, rec: 1 };
 function icon(name, size) {
@@ -598,11 +601,11 @@ document.querySelectorAll('.tab').forEach((b) => {
 function render(view, opts) {
   if (S.view === 'qibla' && view !== 'qibla') stopQiblaWatch();
   S.view = view;
-  showBack(view !== 'home' && view !== 'qiraat' && view !== 'prayer' && view !== 'qibla' && view !== 'adhkar' && view !== 'tasbih');
+  showBack(['home', 'qiraat', 'prayer', 'qibla', 'adhkar', 'tasbih', 'fihris', 'bookmarks', 'settings'].indexOf(view) < 0);
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
-    prayer: viewPrayer, qibla: viewQibla, usool: viewUsool, usoolTopic: viewUsoolTopic, tajweed: viewTajweed, tajweedTopic: viewTajweedTopic, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj, mushaf: viewMushaf,
+    prayer: viewPrayer, qibla: viewQibla, usool: viewUsool, usoolTopic: viewUsoolTopic, tajweed: viewTajweed, tajweedTopic: viewTajweedTopic, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj, mushaf: viewMushaf, search: viewSearch, fihris: viewFihris, bookmarks: viewBookmarks, settings: viewSettings,
   }[view];
   if (!f) return;
   f(opts || {});
@@ -628,7 +631,7 @@ function viewHome() {
         <div class="muted">بعد ${fmtDur(np.mins)} · ${st.city}</div>` : ''}
     </div>
     <div class="grid">
-      <button class="tile" data-go="qiraat"><b class="ico">${icon('book',24)}</b>الروايات العشر</button>
+      <button class="tile" data-go="qiraat"><b class="ico">${icon('book',24)}</b>القراءات</button>
       <button class="tile" data-go="prayer"><b class="ico">${icon('moon',24)}</b>مواقيت الصلاة</button>
       <button class="tile" data-go="qibla"><b class="ico"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.9 8.1 13.5 13.5 8.1 15.9 10.5 10.5Z" fill="currentColor"/></svg></b>القبلة</button>
       <button class="tile" data-go="adhkar"><b class="ico">${icon('dhikr',24)}</b>الأذكار</button>
@@ -652,25 +655,25 @@ function viewHome() {
 
 /* ============================ الروايات ============================ */
 function viewQiraat() {
-  setTitle('الروايات العشر');
+  setTitle('القراءات');
   const cat = S.catalog;
   if (!cat) { appEl.innerHTML = '<div class="spinner">…</div>'; return; }
-  appEl.innerHTML = cat.qiraat.map((q) => `
-    <div class="card">
-      <h2>${q.short_name} <span class="muted" style="font-weight:400">— ${q.name}</span></h2>
-      ${q.rawis.map((r) => `
-        <div class="row">
-          <div>
-            <div>${r.name} <span class="muted">عن ${q.short_name}</span></div>
-            <div class="muted" style="font-size:.78rem">${r.has_text ? 'نص المصحف كامل' : 'لا يوجد نص مصحف رقمي موثّق'}</div>
-          </div>
-          <div style="display:flex;gap:6px;align-items:center">
-            <span class="badge ${r.has_text ? '' : 'off'}">${r.has_text ? 'نص متاح' : 'نص غير متاح'}</span>
-            <button class="ghost" data-open="${q.id}:${r.name}" style="padding:6px 10px">فتح</button>
-          </div>
-        </div>`).join('')}
-    </div>`).join('') + `
-    <div class="note"><b>لماذا روايات بلا نص؟</b> النص الكامل المتوفر لدينا بثماني روايات فقط (حفص، شعبة، ورش، قالون، الدوري، السوسي، البزي، قنبل). الروايات العشر الأخرى لها تسجيلات صوتية وقراءات موثّقة في الفرش، لكن لا يوجد لها نص مصحف رقمي منشور يمكن التحقق منه، فلا نعرض فيها نصًّا.</div>`;
+  const cur = S.riwaya ? S.riwaya.rawisKey : null;
+  appEl.innerHTML = '<div class="muted" style="font-size:.8rem;margin:0 2px 10px">عشر قراءات، وتحت كل قراءة رواياتها. اختر رواية لتقرأ فيها.</div>' +
+    cat.qiraat.map((q, i) => {
+      const sel = q.rawis.some((r) => (r.name + ' عن ' + q.short_name) === cur);
+      return '<div class="qcard' + (sel ? ' sel' : '') + '">' +
+        '<div class="qhead"><span class="qnum">' + arNum(i + 1) + '</span>' +
+        '<span class="qname">' + q.short_name + '</span>' +
+        '<span class="qcount">' + arNum(q.rawis.length) + ' روايات</span></div>' +
+        '<div class="qsub muted">' + q.name + '</div>' +
+        '<div class="qrawis">' + q.rawis.map((r) => {
+          const on = (r.name + ' عن ' + q.short_name) === cur;
+          return '<button class="qrawi' + (on ? ' on' : '') + '" data-open="' + q.id + ':' + r.name + '">' + r.name +
+            '<span class="qmark">' + (r.has_text ? 'نص' : 'صوت وفرش') + '</span></button>';
+        }).join('') + '</div></div>';
+    }).join('') +
+    '<div class="note"><b>لماذا رواية بلا نص؟</b> النص الكامل المتوفر لدينا بثماني روايات فقط (حفص، شعبة، ورش، قالون، الدوري، السوسي، البزي، قنبل). الروايات العشر الأخرى لها تسجيلات صوتية وقراءات موثّقة في الفرش، لكن لا يوجد لها نص مصحف رقمي منشور يمكن التحقق منه، فلا نعرض فيها نصًّا.</div>';
   appEl.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
     const [qid, rname] = b.dataset.open.split(':');
     const q = S.catalog.qiraat.find((x) => String(x.id) === qid);
@@ -830,6 +833,7 @@ async function viewReader() {
           <button data-layer="farsh" data-a="${a.n}">القراءات</button>
           <button data-play="${a.n}" title="${rec && rec.perAyah ? 'تشغيل هذه الآية وحدها' : 'هذا القارئ سورة كاملة فقط'}">${icon('play',13)} تلاوة</button>
           <button data-layer="note" data-a="${a.n}">${icon('note',13)} ملاحظة</button>
+          <button data-mark="${a.n}">${icon('bookmark',13)} علامة</button>
         </div>
       </div>`).join('')}`;
   appEl.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', (ev) => {
@@ -839,6 +843,13 @@ async function viewReader() {
   appEl.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
     playVerse(r.rawisKey, sn, Number(b.dataset.play));
+  }));
+  appEl.querySelectorAll('[data-mark]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const an = Number(b.dataset.mark);
+    const ay = surah.ayahs.find((x) => x.n === an) || {};
+    const on = markToggle({ rawisKey: r.rawisKey, name: r.name, qiraa: r.qiraa, page: ay.p || 0, s: sn, a: an, surahName: surah.name, ts: Date.now() });
+    showToast(on ? 'أُضيفت الآية ' + arNum(an) + ' إلى العلامات' : 'أُزيلت العلامة');
   }));
   const rb = appEl.querySelector('#resume');
   if (rb) rb.addEventListener('click', () => {
@@ -986,14 +997,25 @@ async function viewUsoolTopic() {
   const t = d.topics.find((x) => x.id === S.usoolId) || d.topics[0];
   setTitle(t.title);
   const withText = t.cards.filter((c) => c.text);
+  const blocks = (d.matnTopics && d.matnTopics[t.id]) || [];
   appEl.innerHTML = '<div class="note" style="margin-bottom:12px">«' + t.title + '» — ' + t.chapters.join(' · ') + '. النصوص مقتبسة كما هي من المصدر، وما لم يذكره المصدر مكتوب صريحًا أنه يحتاج مراجعة شيخ.</div>' +
+    (blocks.length ? blocks.map((b) => '<div class="card" style="padding:12px">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:.95rem">المتن: ' + b.book + '</b></div>' +
+        '<div class="muted" style="font-size:.78rem;margin-bottom:6px">' + b.chapter + '</div>' +
+        (b.note ? '<div class="muted" style="font-size:.74rem;margin-bottom:6px">' + b.note + '</div>' : '') +
+        b.verses.map((v) => '<div class="matn-line"><span class="matn-n">' + v.n + '</span>' + v.t + '</div>').join('') +
+        '<div class="muted" style="font-size:.7rem;margin-top:8px">' + b.bookFull + ' — ' + b.author + (b.investigator ? ' — تحقيق: ' + b.investigator : '') + ' — ' + b.publisher + ' — الطبعة ' + b.edition + '</div>' +
+        '<div class="muted" style="font-size:.68rem;word-break:break-all">' + b.url + '</div></div>').join('') +
+      '<div class="note" style="margin-bottom:12px">المتون تعتمد رموزًا للقراء لا أسماءهم، وشرح الرموز في مقدمة كل متن؛ فما لم يُذكر فيه اسم الراوي صريحًا لم يُنسب إليه بيت بعينه.</div>' : '') +
     t.cards.map((c) => '<div class="card" style="padding:12px">' +
       '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:.95rem">' + c.riwaya + '</b>' +
       (c.text && /اختلف|الخلاف|بخلف/.test(c.text) ? '<span class="badge" style="font-size:.65rem;background:#f4ece2;color:#8a6a3a">المصدر يذكر خلافًا</span>' : '') + '</div>' +
       (c.text ? '<div style="font-size:.92rem;line-height:1.85;margin-top:6px">' + c.text + '</div>'
               : '<div class="muted" style="font-size:.85rem;margin-top:6px">لم يذكر المصدر هذه الرواية في هذا الباب — تحتاج مراجعة شيخ.</div>') +
-      srcLine(d.book, t.chapters[0]) + '</div>').join('') +
-    '<div class="muted" style="font-size:.75rem;margin:6px 0 20px">روابط المصدر: <span style="word-break:break-all">' + d.book.url + '</span> — روايات ذُكرت: ' + withText.length + ' من ' + t.cards.length + '.</div>';
+      srcLine(d.book, t.chapters[0]) +
+      (c.matn && c.matn.length ? '<div class="matn-in-card">' + c.matn.map((m) => '<div class="muted" style="font-size:.7rem">من ' + m.book + ' — ' + m.chapter + ' — البيت ' + m.n + '</div><div class="matn-line">' + m.t + '</div>').join('') + '</div>' : '') +
+      '</div>').join('') +
+    '<div class="muted" style="font-size:.75rem;margin:6px 0 20px">روابط المصادر: <span style="word-break:break-all">' + d.book.url + (d.matnSources ? ' — ' + d.matnSources.map((s) => s.url).join(' — ') : '') + '</span> — روايات ذُكرت في الشرح: ' + withText.length + ' من ' + t.cards.length + '.</div>';
 }
 
 /* ============================ التجويد النظري ============================ */
@@ -1026,6 +1048,243 @@ async function viewTajweedTopic() {
       t.examples.map((e) => '<p style="font-size:.92rem;line-height:1.9;margin:0 0 8px">' + e + '</p>').join('') +
       '<div class="muted" style="font-size:.72rem">الأمثلة منقولة كما هي من المصدر نفسه.</div></div>' : '') +
     '<div class="note">هذه القواعد عامة. أما اختلاف الروايات في الأصول (المدود، الإمالة، الهمزات…) فمكانه قسم «أصول الروايات».</div>';
+}
+
+/* ============================ العلامات والإعدادات والفهرس ============================ */
+function mushafFont() {
+  const v = Number(LS.get('mfont', 1.5));
+  return (v >= 1.1 && v <= 2.4) ? v : 1.5;
+}
+function marksAll() { return LS.get('marks', []); }
+function markKey(m) { return m.rawisKey + '|' + m.s + '|' + m.a; }
+function markToggle(rec) {
+  const all = marksAll();
+  const k = markKey(rec);
+  const i = all.findIndex((x) => markKey(x) === k);
+  let added;
+  if (i >= 0) { all.splice(i, 1); added = false; } else { all.unshift(rec); added = true; }
+  LS.set('marks', all.slice(0, 300));
+  return added;
+}
+function setRiwayaByKey(rawisKey) {
+  if (!S.catalog) return false;
+  for (const q of S.catalog.qiraat) {
+    for (const r of q.rawis) {
+      if (r.name + ' عن ' + q.short_name === rawisKey) {
+        S.riwaya = { key: r.has_text ? mushafKeyFor(r.mushaf_key) : null, name: r.name + ' عن ' + q.short_name,
+          rawisKey: rawisKey, hasText: r.has_text, qiraa: q.short_name };
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+async function viewFihris() {
+  setTitle('الفهرس');
+  const r = S.riwaya;
+  let q = null;
+  if (r && r.hasText) { try { q = await loadQuran(r.key); } catch (e) {} }
+  const names = q ? q.surahs : null;
+  const list = names || (surahNamesFallback() || []).map((nm, i) => ({ n: i + 1, name: nm, ayahs: [] }));
+  appEl.innerHTML = '<div class="card"><h2>الانتقال إلى صفحة</h2>' +
+      '<div class="muted" style="font-size:.8rem;margin-bottom:8px">اكتب رقم الصفحة بنفس ترقيم المصحف (' + (q ? arNum(q.page_count) : '٦٠٤') + ' صفحة).</div>' +
+      '<div style="display:flex;gap:8px"><input id="fJump" inputmode="numeric" placeholder="رقم الصفحة" style="flex:1;font-family:inherit;font-size:.95rem;padding:9px;border:1px solid var(--line);border-radius:10px">' +
+      '<button class="primary" id="fGo">انتقال</button></div>' +
+      '<div id="fHint" class="muted" style="font-size:.75rem;margin-top:6px">' + (r && r.hasText ? 'ترقيم ' + r.name : 'اختر رواية لها نص أولًا من «القراءات».') + '</div></div>' +
+    '<div class="card"><h2>السور</h2>' +
+      '<input id="fFilter" placeholder="ابحث باسم السورة أو رقمها" style="width:100%;font-family:inherit;font-size:.9rem;padding:9px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px">' +
+      '<div id="fList">' + list.map((s) => {
+        const first = s.ayahs && s.ayahs[0] ? (s.ayahs[0].p || 1) : 0;
+        return '<div class="row frow" data-s="' + s.n + '" data-name="' + s.name + '" style="cursor:pointer">' +
+          '<div><div>' + s.name + '</div><div class="muted" style="font-size:.75rem">' + (s.ayahs.length ? arNum(s.ayahs.length) + ' آية' : '') + (first ? ' · تبدأ في صفحة ' + arNum(first) : '') + '</div></div>' +
+          '<span class="badge">' + arNum(s.n) + '</span></div>';
+      }).join('') + '</div></div>';
+  const go = (val) => {
+    const n = arToNum(val);
+    if (!n) { showToast('اكتب رقم صفحة'); return; }
+    if (!r || !r.hasText) { showToast('اختر رواية لها نص أولًا'); return; }
+    const total = q ? q.page_count : 604;
+    const p2 = Math.max(1, Math.min(total, n));
+    S.mushafPage = p2; S.mushafFocus = null; nav('mushaf');
+  };
+  appEl.querySelector('#fGo').addEventListener('click', () => go(appEl.querySelector('#fJump').value));
+  appEl.querySelector('#fJump').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(e.target.value); });
+  const filter = appEl.querySelector('#fFilter');
+  filter.addEventListener('input', () => {
+    const v = normAr(filter.value);
+    appEl.querySelectorAll('.frow').forEach((el) => {
+      const hit = !v || normAr(el.dataset.name).indexOf(v) >= 0 || String(el.dataset.s) === v || arNum(Number(el.dataset.s)) === filter.value.trim();
+      el.style.display = hit ? '' : 'none';
+    });
+  });
+  appEl.querySelectorAll('.frow').forEach((el) => el.addEventListener('click', () => {
+    if (!r || !r.hasText) { showToast('اختر رواية لها نص أولًا'); return; }
+    S.surah = Number(el.dataset.s); nav('reader');
+  }));
+}
+
+function viewBookmarks() {
+  setTitle('العلامات');
+  const all = marksAll();
+  if (!all.length) {
+    appEl.innerHTML = '<div class="note">لا توجد علامات بعد. من صفحة المصحف اضغط «علامة على الصفحة»، أو من قراءة السورة اضغط «علامة» تحت الآية.</div>';
+    return;
+  }
+  appEl.innerHTML = all.map((m, i) => {
+    const t = m.a ? (m.surahName ? m.surahName : surahLabel(m.s)) + ' · الآية ' + arNum(m.a) : 'صفحة ' + arNum(m.page);
+    return '<div class="card" style="padding:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">' +
+      '<div><div><b>' + t + '</b></div><div class="muted" style="font-size:.75rem">' + m.name + (m.page ? ' · صفحة ' + arNum(m.page) : '') + '</div></div>' +
+      '<div style="display:flex;gap:6px"><button class="ghost" data-bm-open="' + i + '" style="padding:6px 10px">فتح</button>' +
+      '<button class="ghost" data-bm-del="' + i + '" style="padding:6px 10px">حذف</button></div></div></div>';
+  }).join('');
+  appEl.querySelectorAll('[data-bm-open]').forEach((b) => b.addEventListener('click', () => {
+    const m = all[Number(b.dataset.bmOpen)];
+    if (!setRiwayaByKey(m.rawisKey)) { showToast('الرواية غير متاحة'); return; }
+    S.mushafPage = m.page || 1;
+    S.mushafFocus = m.a ? { s: m.s, a: m.a } : null;
+    if (!S.riwaya.hasText) { S.surah = m.s || 1; nav('reader'); return; }
+    nav('mushaf');
+  }));
+  appEl.querySelectorAll('[data-bm-del]').forEach((b) => b.addEventListener('click', () => {
+    const m = all[Number(b.dataset.bmDel)];
+    markToggle(m);
+    render('bookmarks', { skipPush: true });
+  }));
+}
+
+function viewSettings() {
+  setTitle('الإعدادات');
+  const st = prayerSettings();
+  appEl.innerHTML = '<div class="card"><h2>حجم خط صفحة المصحف</h2>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      [['صغير', 1.25], ['متوسط', 1.5], ['كبير', 1.8], ['كبير جدًا', 2.1]].map(([t, v]) =>
+        '<button class="ghost' + (Math.abs(mushafFont() - v) < 0.01 ? ' on' : '') + '" data-font="' + v + '" style="padding:8px 14px">' + t + '</button>').join('') +
+      '</div><div class="muted" style="font-size:.75rem;margin-top:8px">يُطبَّق على صفحة المصحف.</div></div>' +
+    '<div class="card"><h2>مواقيت الصلاة</h2>' +
+      '<div class="muted" style="font-size:.82rem">' + (st.mode === 'gps' ? 'الموقع الحالي' : st.city + ' — ' + st.country) + ' · ' + METHODS[st.method].name + '</div>' +
+      '<button class="ghost" data-go2="prayer" style="margin-top:8px;padding:8px 14px">ضبط المواقيت</button></div>' +
+    '<div class="card"><h2>المصادر</h2><div class="muted" style="font-size:.82rem">كل نص في التطبيق من مصدره المنشور، ومصادر كل قسم مذكورة داخله.</div>' +
+      '<button class="ghost" data-go2="sources" style="margin-top:8px;padding:8px 14px">عرض المصادر</button></div>' +
+    '<div class="card"><h2>النسخة</h2><div class="muted" style="font-size:.85rem">النسخة الحالية: ' + arNum(APP_VERSION) + '</div>' +
+      '<div class="muted" style="font-size:.75rem;margin-top:4px">آخر ما أُضيف: انتقال برقم الصفحة، بحث عن آية، متون الأصول (الشاطبية والدرة وطيبة)، والقراءات عند الكلمة.</div>' +
+      '<button class="ghost" id="chkUpd" style="margin-top:8px;padding:8px 14px">التحقق من تحديث</button></div>';
+  appEl.querySelectorAll('[data-font]').forEach((b) => b.addEventListener('click', () => {
+    LS.set('mfont', Number(b.dataset.font)); render('settings', { skipPush: true }); showToast('تم تغيير حجم الخط');
+  }));
+  appEl.querySelectorAll('[data-go2]').forEach((b) => b.addEventListener('click', () => nav(b.dataset.go2)));
+  const cu = appEl.querySelector('#chkUpd');
+  if (cu) cu.addEventListener('click', async () => {
+    try {
+      const v = await getJSON('version.json?x=' + Date.now());
+      if (v && Number(v.version) > APP_VERSION) showToast('توجد نسخة أحدث: ' + arNum(v.version));
+      else showToast('أنت على أحدث نسخة');
+    } catch (e) { showToast('تعذّر التحقق الآن'); }
+  });
+}
+
+/* ============================ أدوات البحث والكلمة ============================ */
+function normAr(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ').trim();
+}
+function arToNum(s) {
+  const t = String(s == null ? '' : s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g, '');
+  return t ? parseInt(t, 10) : 0;
+}
+
+async function openWordPanel(sn, an, hn, word) {
+  const box = $('#sheetBody');
+  $('#sheetTitle').textContent = 'قراءة الكلمة عند القراء';
+  $('#sheet').classList.remove('hidden');
+  box.innerHTML = '<div class="spinner">…</div>';
+  let f = null;
+  try { f = await getJSON('data/farsh/' + sn + '.json'); } catch (e) {}
+  const items = (f && f[hn]) || [];
+  const w = normAr(word);
+  const exact = items.filter((it) => it.w && normAr(it.w) === w);
+  const part = items.filter((it) => it.w && normAr(it.w).indexOf(w) >= 0 && normAr(it.w) !== w);
+  const groups = (arr) => arr.map((it) => '<div class="card" style="padding:10px;margin-top:8px">' +
+      '<div class="muted" style="font-size:.72rem">موضع الخلاف عند المصدر: ' + it.w + '</div>' +
+      it.v.map((v) => '<div style="margin:6px 0"><div style="font-size:.95rem;line-height:1.9">' + v.t + '</div>' +
+        '<div class="muted" style="font-size:.72rem">' + v.r.join(' · ') + '</div></div>').join('') + '</div>').join('');
+  let html = '<div class="muted" style="font-size:.78rem;margin-bottom:8px">' + (S.riwaya ? S.riwaya.name : '') + ' · ' + surahLabel(sn) + ' · الآية ' + arNum(an) + '</div>' +
+    '<div class="quote txt" style="font-size:1.3rem">' + word + '</div>';
+  if (exact.length) {
+    html += groups(exact);
+  } else if (part.length) {
+    html += '<div class="note">المصدر لا يفصل هذه الكلمة وحدها؛ يسجّل الاختلاف في العبارة كلها كما بالأسفل.</div>' + groups(part);
+  } else {
+    html += '<div class="note">المصدر يسجّل اختلافًا في هذه الآية، لكنه لا ينسبه إلى هذه الكلمة بعينها. اضغط على هامش الآية لعرض نص المصدر كاملًا.</div>';
+  }
+  html += '<div class="muted" style="font-size:.72rem;margin-top:10px">المصدر: القراءات في كل آية — الموسوعة القرآنية. النص منقول كما هو، ولم تُنسب قراءة إلى كلمة لم يحددها المصدر.</div>';
+  box.innerHTML = html;
+}
+
+function searchAyahs(q, val) {
+  const out = [];
+  const latin = String(val).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const m = latin.match(/^\s*(\d{1,3})\s*[:\/.\u060c ]\s*(\d{1,3})\s*$/);
+  if (m) {
+    const s = q.surahs.find((x) => x.n === Number(m[1]));
+    const a = s && s.ayahs.find((x) => x.n === Number(m[2]));
+    if (a) out.push({ s: s.n, a: a.n, page: a.p || 1, surah: s.name, text: a.t });
+    return out;
+  }
+  const byName = latin.match(/^\s*(?:سورة\s+)?(.+?)\s+(\d{1,3})\s*$/);
+  if (byName) {
+    const s = q.surahs.find((x) => normAr(x.name.replace('سورة ', '')) === normAr(byName[1]));
+    const a = s && s.ayahs.find((x) => x.n === Number(byName[2]));
+    if (a) { out.push({ s: s.n, a: a.n, page: a.p || 1, surah: s.name, text: a.t }); return out; }
+  }
+  const needle = normAr(val);
+  if (needle.length < 2) return out;
+  const scan = (nd, loose) => {
+    const res = [];
+    for (const s of q.surahs) {
+      for (const a of s.ayahs) {
+        if (res.length >= 80) break;
+        let hay = normAr(a.t);
+        if (loose) hay = hay.replace(/[اأإآٱء]/g, '');
+        if (hay.indexOf(nd) >= 0) res.push({ s: s.n, a: a.n, page: a.p || 1, surah: s.name, text: a.t });
+      }
+    }
+    return res;
+  };
+  out.push(...scan(needle, false));
+  if (!out.length) out.push(...scan(needle.replace(/[اأإآٱء]/g, ''), true));
+  return out;
+}
+
+async function viewSearch() {
+  const r = S.riwaya;
+  setTitle('بحث عن آية');
+  if (!r || !r.hasText) { appEl.innerHTML = '<div class="note">افتح رواية أولًا حتى يكون للبحث نص.</div>'; return; }
+  appEl.innerHTML = '<div class="card"><div class="muted" style="font-size:.8rem;margin-bottom:8px">اكتب كلمات من الآية، أو السورة ورقم الآية مثل «2:255» أو «البقرة 255». البحث في نص ' + r.name + ' داخل الآية الواحدة.</div>' +
+    '<div style="display:flex;gap:8px"><input id="qIn" placeholder="…" style="flex:1;font-family:inherit;font-size:.95rem;padding:9px;border:1px solid var(--line);border-radius:10px"><button class="primary" id="qGo">ابحث</button></div>' +
+    '<div id="qOut" style="margin-top:10px"></div></div>';
+  const out = appEl.querySelector('#qOut');
+  const run = async () => {
+    const val = appEl.querySelector('#qIn').value.trim();
+    if (!val) return;
+    out.innerHTML = '<div class="spinner">…</div>';
+    let q;
+    try { q = await loadQuran(r.key); } catch (e) { out.innerHTML = '<div class="note">تعذّر تحميل النص.</div>'; return; }
+    const res = searchAyahs(q, val);
+    if (!res.length) { out.innerHTML = '<div class="note">لا نتيجة في نص هذه الرواية.</div>'; return; }
+    out.innerHTML = res.slice(0, 40).map((h) => '<div class="card" style="padding:10px;margin-bottom:8px;cursor:pointer" data-page="' + h.page + '" data-s="' + h.s + '" data-a="' + h.a + '">' +
+      '<div class="muted" style="font-size:.75rem">' + h.surah + ' · الآية ' + arNum(h.a) + ' · صفحة ' + arNum(h.page) + '</div>' +
+      '<div class="txt" style="font-size:1.05rem;line-height:1.9">' + h.text + '</div></div>').join('');
+    out.querySelectorAll('[data-page]').forEach((el) => el.addEventListener('click', () => {
+      S.mushafPage = Number(el.dataset.page);
+      S.mushafFocus = { s: Number(el.dataset.s), a: Number(el.dataset.a) };
+      nav('mushaf');
+    }));
+  };
+  appEl.querySelector('#qGo').addEventListener('click', run);
+  appEl.querySelector('#qIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
 }
 
 /* ============================ القبلة ============================ */
@@ -1582,15 +1841,47 @@ async function viewMushaf() {
       <span class="muted">صفحة ${arNum(page)} من ${arNum(q.page_count)}</span>
       <button class="ghost" id="mNext">التالية ${icon('chevronLeft',14)}</button>
     </div>
-    <div class="m-page ${r.key === 'warsh' ? 'font-warsh' : ''}">${html.join('')}
+    <div class="m-tools">
+      <input id="mJump" inputmode="numeric" placeholder="رقم الصفحة" aria-label="رقم الصفحة">
+      <button class="ghost" id="mGo">انتقال إلى صفحة</button>
+      <button class="ghost" id="mSearchBtn">بحث عن آية</button>
+      <button class="ghost" id="mMark">${icon('bookmark',14)} علامة على الصفحة</button>
+    </div>
+    <div class="m-page ${r.key === 'warsh' ? 'font-warsh' : ''}" style="font-size:${mushafFont()}rem">${html.join('')}
       <div class="m-page-foot">${arNum(page)}</div>
     </div>
     <div class="muted" style="font-size:.75rem;text-align:center;margin:8px 0">
       حدود الصفحات وأرقامها من طبعة المصدر (${q.name} — ${q.page_count} صفحة). الآيات المظلَّلة فيها قراءة مختلفة مسجّلة في المصدر؛ اضغط عليها لعرض الأوجه في الهامش.
     </div>`;
-  appEl.querySelector('#mPrev').addEventListener('click', () => { S.mushafPage = Math.max(1, page - 1); render('mushaf', { skipPush: true }); });
-  appEl.querySelector('#mNext').addEventListener('click', () => { S.mushafPage = Math.min(q.page_count, page + 1); render('mushaf', { skipPush: true }); });
+  appEl.querySelector('#mPrev').addEventListener('click', () => { S.mushafPage = Math.max(1, page - 1); S.mushafFocus = null; render('mushaf', { skipPush: true }); });
+  appEl.querySelector('#mNext').addEventListener('click', () => { S.mushafPage = Math.min(q.page_count, page + 1); S.mushafFocus = null; render('mushaf', { skipPush: true }); });
+  const jumpTo = (val) => {
+    const n = arToNum(val);
+    if (!n) { showToast('اكتب رقم صفحة'); return; }
+    const p2 = Math.max(1, Math.min(q.page_count, n));
+    if (p2 !== n) showToast('الصفحات من ١ إلى ' + arNum(q.page_count) + '، فُتحت الصفحة ' + arNum(p2));
+    S.mushafPage = p2; S.mushafFocus = null;
+    render('mushaf', { skipPush: true });
+  };
+  const jEl = appEl.querySelector('#mJump');
+  appEl.querySelector('#mGo').addEventListener('click', () => jumpTo(jEl.value));
+  jEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') jumpTo(jEl.value); });
+  appEl.querySelector('#mSearchBtn').addEventListener('click', () => nav('search'));
+  appEl.querySelector('#mMark').addEventListener('click', () => {
+    const on = markToggle({ rawisKey: r.rawisKey, name: r.name, qiraa: r.qiraa, page: page, s: 0, a: 0, ts: Date.now() });
+    showToast(on ? 'أُضيفت الصفحة ' + arNum(page) + ' إلى العلامات' : 'أُزيلت العلامة');
+  });
   appEl.querySelectorAll('.m-ayah.has-diff').forEach((el) => el.addEventListener('click', () => openFarshMargin(el.dataset.s, el.dataset.a, el.dataset.hn)));
+  appEl.querySelectorAll('mark.m-word').forEach((mk) => mk.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const ay = mk.closest('.m-ayah');
+    if (!ay) return;
+    openWordPanel(Number(ay.dataset.s), Number(ay.dataset.a), ay.dataset.hn, mk.textContent);
+  }));
+  if (S.mushafFocus) {
+    const el = appEl.querySelector('[data-s="' + S.mushafFocus.s + '"][data-a="' + S.mushafFocus.a + '"]');
+    if (el) { el.classList.add('m-focus'); el.scrollIntoView({ block: 'center' }); }
+  }
 }
 
 async function openFarshMargin(sn, an, hn) {
@@ -1640,7 +1931,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 25;
+const APP_VERSION = 26;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {

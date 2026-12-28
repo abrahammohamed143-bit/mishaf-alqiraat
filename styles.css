@@ -156,3 +156,30 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 button svg{vertical-align:middle}
 button:has(svg) svg{margin-inline-end:4px}
 .icon-btn:has(svg) svg, .tab .ico svg, .tile .ico svg{margin-inline-end:0}
+
+/* ===== نسخة ٢٦: أدوات المصحف، القراءات، المتون ===== */
+.m-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.m-tools input{width:92px;text-align:center;font-family:inherit;font-size:.9rem;padding:7px;border:1px solid var(--line);border-radius:9px}
+.m-tools .ghost{font-size:.78rem;padding:7px 10px}
+.m-focus{background:rgba(13,59,46,.12);outline:2px solid var(--green);border-radius:6px}
+.matn-line{font-family:"QuranHafs","AppArabic","Noto Naskh Arabic",serif;font-size:1.12rem;line-height:2.05;
+  background:#f7f4ea;border-right:3px solid var(--gold);border-radius:8px;padding:6px 10px;margin:6px 0}
+.matn-n{color:var(--gold);font-size:.8rem;font-family:inherit;margin-left:8px;display:inline-block;min-width:26px}
+.matn-in-card{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+.qcard{background:#fffdf6;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.qcard.sel{background:#0d3b2e;border-color:#0d3b2e;color:#fff}
+.qcard.sel .qsub,.qcard.sel .qcount{color:rgba(255,255,255,.75)}
+.qhead{display:flex;align-items:center;gap:10px}
+.qnum{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;
+  clip-path:polygon(50% 0,61% 18%,82% 14%,86% 35%,100% 50%,86% 65%,82% 86%,61% 82%,50% 100%,39% 82%,18% 86%,14% 65%,0 50%,14% 35%,18% 14%,39% 18%);
+  background:var(--gold);color:#1f2a24;font-size:.9rem;font-weight:700}
+.qname{font-size:1.15rem;font-weight:700;flex:1}
+.qcount{font-size:.72rem;color:var(--muted)}
+.qsub{font-size:.72rem;margin:2px 0 8px}
+.qrawis{display:flex;gap:6px;flex-wrap:wrap}
+.qrawi{font-family:inherit;font-size:.85rem;border:1px solid var(--line);background:#fff;border-radius:10px;
+  padding:7px 10px;cursor:pointer;color:inherit;display:inline-flex;align-items:center;gap:6px}
+.qcard.sel .qrawi{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+.qrawi.on{background:var(--gold);border-color:var(--gold);color:#1f2a24;font-weight:700}
+.qmark{font-size:.65rem;opacity:.7}
+button.ghost.on{background:var(--green);color:#fff;border-color:var(--green)}
