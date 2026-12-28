@@ -109,3 +109,4 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .m-ayah.has-diff{background:rgba(176,141,63,.16);border-bottom:2px dotted var(--gold);cursor:pointer;border-radius:4px}
 .m-num{display:inline-block;color:var(--gold);font-size:.85rem;margin:0 4px;font-family:inherit}
 .m-page-foot{text-align:center;color:var(--muted);font-size:.85rem;margin-top:14px;font-family:inherit}
+.m-word{background:rgba(176,141,63,.38);border-radius:4px;padding:0 2px;box-decoration-break:clone}

@@ -1255,8 +1255,10 @@ async function viewMushaf() {
   q.surahs.forEach((s) => {
     s.ayahs.forEach((a) => { if ((a.p || 1) === page) items.push({ s, a }); });
   });
-  let farsh = {};
-  try { farsh = await getJSON('data/farsh/' + (items[0] ? items[0].s.n : 1) + '.json'); } catch (e) { farsh = {}; }
+  const farsh = {};
+  for (const sn of [...new Set(items.map((x) => x.s.n))]) {
+    try { Object.assign(farsh, await getJSON('data/farsh/' + sn + '.json')); } catch (e) {}
+  }
   const html = [];
   let lastSurah = null;
   items.forEach(({ s, a }) => {
@@ -1267,7 +1269,16 @@ async function viewMushaf() {
     }
     const hn = Array.isArray(a.h) ? a.h[0] : a.h;
     const f = hn && farsh[hn] ? farsh[hn] : null;
-    html.push(`<span class="m-ayah ${f ? 'has-diff' : ''}" data-hn="${hn || ''}" data-s="${s.n}" data-a="${a.n}">${a.t}<span class="m-num">${arNum(a.n)}</span></span> `);
+    let txt = a.t;
+    if (f) {
+      // إبراز الكلمة فقط حين تنطبق عبارة المصدر على نص الآية انطباقًا تامًا
+      f.forEach((it) => {
+        if (it.w && txt.indexOf(it.w) >= 0) {
+          txt = txt.replace(it.w, '<mark class="m-word">' + it.w + '</mark>');
+        }
+      });
+    }
+    html.push(`<span class="m-ayah ${f ? 'has-diff' : ''}" data-hn="${hn || ''}" data-s="${s.n}" data-a="${a.n}">${txt}<span class="m-num">${arNum(a.n)}</span></span> `);
   });
   appEl.innerHTML = `
     <div class="m-bar">
