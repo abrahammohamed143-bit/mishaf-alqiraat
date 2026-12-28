@@ -86,3 +86,9 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
   padding:10px 16px;border-radius:12px;font-size:.85rem;max-width:90%;text-align:center;opacity:0;pointer-events:none;transition:.25s;z-index:60}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .ayah.mistake{border-color:#c26b4a;background:#fdf3ee}
+.video-overlay{position:fixed;inset:0;background:rgba(8,18,13,.85);z-index:80;display:none;align-items:center;justify-content:center;padding:12px}
+.video-overlay.show{display:flex}
+.video-box{width:100%;max-width:860px;background:#0f1a15;border-radius:16px;overflow:hidden;color:#fff}
+.video-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;font-size:.9rem}
+.video-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+.video-frame iframe{position:absolute;inset:0;width:100%;height:100%}

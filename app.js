@@ -510,7 +510,7 @@ function render(view, opts) {
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
-    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession,
+    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons,
   }[view];
   if (!f) return;
   f(opts || {});
@@ -541,6 +541,7 @@ function viewHome() {
       <button class="tile" data-go="adhkar"><b>❁</b>الأذكار</button>
       <button class="tile" data-go="tasbih"><b>◎</b>التسبيح</button>
       <button class="tile" data-go="notes"><b>✎</b>ملاحظاتي</button>
+      <button class="tile" data-go="lessons"><b>▶</b>دروس القراءات</button>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>عن التطبيق</h2>
@@ -1147,6 +1148,58 @@ async function viewTasmeeSession() {
   }
 
   render();
+}
+
+
+/* ============================ دروس القراءات ============================ */
+async function viewLessons() {
+  setTitle('دروس القراءات');
+  appEl.innerHTML = '<div class="spinner">…</div>';
+  let d;
+  try { d = await getJSON('data/lessons.json'); } catch (e) { appEl.innerHTML = '<div class="note">تعذّر تحميل الدروس.</div>'; return; }
+  appEl.innerHTML = `<div class="note" style="margin-bottom:12px">${d.note}</div>` + d.groups.map((g, gi) => `
+    <div class="card">
+      <h2>${g.title}</h2>
+      ${g.items.map((v, i) => `<div class="row" data-v="${v.id}" data-t="${encodeURIComponent(v.title)}">
+        <div style="flex:1">
+          <div>${v.label}</div>
+          <div class="muted" style="font-size:.75rem">${v.channel} · ${v.dur}</div>
+        </div>
+        <button class="ghost" data-play="${v.id}">▶</button>
+      </div>`).join('')}
+    </div>`).join('');
+  appEl.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const row = b.closest('[data-v]');
+    openVideo(b.dataset.play, decodeURIComponent(row.dataset.t));
+  }));
+}
+
+function openVideo(id, title) {
+  if (!online()) { showToast('الفيديوهات تحتاج إنترنت؛ بقية التطبيق يعمل بلا نت.'); return; }
+  let ov = document.getElementById('videoOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'videoOverlay';
+    ov.className = 'video-overlay';
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="video-box">
+    <div class="video-head"><strong>${title}</strong><button id="videoClose" class="icon-btn">✕</button></div>
+    <div class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${title}"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      allowfullscreen referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
+    <div class="muted" style="font-size:.75rem;padding:8px 4px">المصدر: يوتيوب (youtube-nocookie). يحتاج إنترنت.</div>
+  </div>`;
+  ov.classList.add('show');
+  ov.querySelector('#videoClose').addEventListener('click', closeVideo);
+  ov.addEventListener('click', (e) => { if (e.target === ov) closeVideo(); });
+}
+function closeVideo() {
+  const ov = document.getElementById('videoOverlay');
+  if (!ov) return;
+  ov.classList.remove('show');
+  ov.innerHTML = '';
 }
 
 /* ============================ المصادر ============================ */
