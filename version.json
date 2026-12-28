@@ -1,5 +1,5 @@
 {
- "version": 22,
+ "version": 23,
  "apk": "https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk",
- "notes": "نسخة ٢٢: أيقونة القبلة صارت رسمًا داخل الصفحة (SVG) بدل رمز يعتمد على خط الجهاز، فلا تظهر مربعًا."
+ "notes": "نسخة ٢٣: كل أيقونات التطبيق صارت رسومًا داخل الصفحة (SVG) بدل رموز وإيموجي تعتمد على خط الجهاز."
 }

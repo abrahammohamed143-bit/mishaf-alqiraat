@@ -8,31 +8,31 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 <header id="topbar">
-  <button id="backBtn" class="icon-btn hidden" aria-label="رجوع">‹</button>
+  <button id="backBtn" class="icon-btn hidden" aria-label="رجوع"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
   <h1 id="title">مصحف القراءات العشر</h1>
-  <button id="srcBtn" class="icon-btn" aria-label="المصادر">ⓘ</button>
+  <button id="srcBtn" class="icon-btn" aria-label="المصادر"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8zM12 10.8v5.2M12 7.9v.1"/></svg></button>
 </header>
 
 <main id="app"></main>
 
 <nav id="tabbar">
-  <button data-tab="home" class="tab active"><span>⌂</span>الرئيسية</button>
-  <button data-tab="qiraat" class="tab"><span>۩</span>الروايات</button>
-  <button data-tab="prayer" class="tab"><span>☾</span>المواقيت</button>
+  <button data-tab="home" class="tab active"><span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 11 12 3.4 20.8 11M5.6 9.6V20h12.8V9.6"/></svg></span>الرئيسية</button>
+  <button data-tab="qiraat" class="tab"><span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 4.5h6.3v15H4.2zM13.5 4.5h6.3v15h-6.3z"/></svg></span>الروايات</button>
+  <button data-tab="prayer" class="tab"><span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15.4 3.2a9 9 0 1 0 5.4 12.4A7.6 7.6 0 0 1 15.4 3.2z"/></svg></span>المواقيت</button>
   <button data-tab="qibla" class="tab"><span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.9 8.1 13.5 13.5 8.1 15.9 10.5 10.5Z" fill="currentColor"/></svg></span>القبلة</button>
-  <button data-tab="adhkar" class="tab"><span>❁</span>الأذكار</button>
-  <button data-tab="tasbih" class="tab"><span>◎</span>التسبيح</button>
+  <button data-tab="adhkar" class="tab"><span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4l2.3 5.1 5.5.6-4.1 3.7 1.1 5.4L12 15.6l-4.8 2.6 1.1-5.4-4.1-3.7 5.5-.6z"/></svg></span>الأذكار</button>
+  <button data-tab="tasbih" class="tab"><span class="ico"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8zM12 10.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/></svg></span>التسبيح</button>
 </nav>
 
 <div id="sheet" class="sheet hidden"><div class="sheet-inner">
-  <div class="sheet-head"><strong id="sheetTitle">الآية</strong><button id="sheetClose" class="icon-btn">✕</button></div>
+  <div class="sheet-head"><strong id="sheetTitle">الآية</strong><button id="sheetClose" class="icon-btn"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6"/></svg></button></div>
   <div id="sheetBody"></div>
 </div></div>
 
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

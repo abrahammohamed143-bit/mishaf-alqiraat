@@ -202,6 +202,39 @@ function gregDate() {
 
 
 /* ============================ الصوت ============================ */
+
+/* ===== أيقونات مرسومة داخل الصفحة (SVG) — لا تعتمد على أي خط في الجهاز ===== */
+const ICON_PATHS = {
+  home: 'M3.2 11 12 3.4 20.8 11M5.6 9.6V20h12.8V9.6',
+  book: 'M4.2 4.5h6.3v15H4.2zM13.5 4.5h6.3v15h-6.3z',
+  moon: 'M15.4 3.2a9 9 0 1 0 5.4 12.4A7.6 7.6 0 0 1 15.4 3.2z',
+  dhikr: 'M12 3.4l2.3 5.1 5.5.6-4.1 3.7 1.1 5.4L12 15.6l-4.8 2.6 1.1-5.4-4.1-3.7 5.5-.6z',
+  tasbih: 'M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8zM12 10.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z',
+  kaaba: 'M12 2.8 20 7v10l-8 4.2L4 17V7zM4 7l8 4.2L20 7M12 11.2v10',
+  note: 'M4.5 19.5l1-4 9.6-9.6 3 3-9.6 9.6zM13.6 6.4l3 3',
+  play: 'M8 5.2l11 6.8-11 6.8z',
+  pause: 'M7.4 5h3.4v14H7.4zM13.2 5h3.4v14h-3.4z',
+  stop: 'M6.4 6.4h11.2v11.2H6.4z',
+  rec: 'M12 7.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2z',
+  close: 'M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6',
+  info: 'M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8zM12 10.8v5.2M12 7.9v.1',
+  chevronRight: 'M9.5 5.5 16 12l-6.5 6.5',
+  chevronLeft: 'M14.5 5.5 8 12l6.5 6.5',
+  headphones: 'M4.5 14.5v-2a7.5 7.5 0 0 1 15 0v2M4.5 14.5h2.6v5H5.6a1.1 1.1 0 0 1-1.1-1.1zM19.5 14.5h-2.6v5h1.5a1.1 1.1 0 0 0 1.1-1.1z',
+  bookOpen: 'M12 5.6C10 4.4 7.4 4.1 4.2 4.1v14.2c3.2 0 5.8.3 7.8 1.5 2-1.2 4.6-1.5 7.8-1.5V4.1c-3.2 0-5.8.3-7.8 1.5zM12 5.6v14.2',
+  mic: 'M12 3.4a2.9 2.9 0 0 1 2.9 2.9v4.6a2.9 2.9 0 0 1-5.8 0V6.3A2.9 2.9 0 0 1 12 3.4zM6.8 11.4a5.2 5.2 0 0 0 10.4 0M12 16.6V20',
+  compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.9 8.1 13.5 13.5 8.1 15.9 10.5 10.5z',
+};
+const ICON_FILLED = { play: 1, pause: 1, stop: 1, rec: 1 };
+function icon(name, size) {
+  const d = ICON_PATHS[name];
+  if (!d) return '';
+  const n = size || 18;
+  const filled = ICON_FILLED[name];
+  return '<svg viewBox="0 0 24 24" width="' + n + '" height="' + n + '" aria-hidden="true" fill="' + (filled ? 'currentColor' : 'none') +
+    '" stroke="' + (filled ? 'none' : 'currentColor') + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+}
+
 const A = new Audio();
 A.preload = 'none';
 let audioState = { riwaya: null, surah: null, mode: 'surah', ayah: 1, reciter: null, playing: false, single: false };
@@ -284,8 +317,8 @@ function playVerse(riwayaLabel, surah, ayah) {
       let n = bar.querySelector('[data-p="vehnote"]');
       if (!n) { n = document.createElement('div'); n.setAttribute('data-p', 'vehnote'); n.className = 'note'; n.style.marginTop = '8px'; bar.appendChild(n); }
       n.innerHTML = msg
-        + (alt ? ' <button class="primary" id="play-alt" style="font-size:.78rem;padding:4px 10px">▶ الآية ' + ayah + ' بصوت ' + alt.reciter + '</button>' : '')
-        + ' <button class="ghost" id="play-surah" style="font-size:.78rem;padding:4px 10px">▶ تشغيل السورة كاملة</button>';
+        + (alt ? ' <button class="primary" id="play-alt" style="font-size:.78rem;padding:4px 10px">' + icon('play', 14) + ' الآية ' + ayah + ' بصوت ' + alt.reciter + '</button>' : '')
+        + ' <button class="ghost" id="play-surah" style="font-size:.78rem;padding:4px 10px">' + icon('play', 14) + ' تشغيل السورة كاملة</button>';
       const ba = n.querySelector('#play-alt');
       if (ba && alt) ba.addEventListener('click', () => {
         LS.set('reciter:' + riwayaLabel, alt.reciter);
@@ -329,7 +362,7 @@ function updatePlayerBar() {
   const bar = document.getElementById('player');
   if (!bar) return;
   const play = bar.querySelector('[data-p="toggle"]');
-  if (play) play.textContent = A.paused ? '▶' : '⏸';
+  if (play) play.innerHTML = A.paused ? icon('play', 18) : icon('pause', 18);
   const pageKey = S.riwaya && S.surah ? (S.riwaya.rawisKey + ':' + S.surah + ':') : null;
   const onThisPage = !pageKey || !loadedKey || loadedKey.indexOf(pageKey) === 0;
   const seek = bar.querySelector('[data-p="seek"]');
@@ -372,16 +405,16 @@ function playerBarHTML() {
     </div>
     <div class="muted" style="font-size:.8rem;margin:2px 0 6px">${rec.reciter} — ${rec.perAyah ? 'تلاوة آية آية' : 'سورة كاملة فقط'} · ${rec.surahs} سورة · عبر ${rec.source === 'mp3quran' ? 'mp3quran.net' : 'الموسوعة القرآنية'}</div>
     ${recitersFor(S.riwaya.rawisKey).length > 1 ? `<label class="field" style="margin-bottom:8px">القارئ
-      <select data-p="reciter">${recitersFor(S.riwaya.rawisKey).map((r) => `<option value="${r.reciter}" ${r.reciter === rec.reciter ? 'selected' : ''}>${r.perAyah ? '★ ' : ''}${r.reciter} — ${r.perAyah ? 'تلاوة آية آية' : 'سورة كاملة'} (${r.surahs} سورة)</option>`).join('')}</select>
+      <select data-p="reciter">${recitersFor(S.riwaya.rawisKey).map((r) => `<option value="${r.reciter}" ${r.reciter === rec.reciter ? 'selected' : ''}>${r.reciter} — ${r.perAyah ? 'تلاوة آية آية' : 'سورة كاملة'} (${r.surahs} سورة)</option>`).join('')}</select>
     </label>` : ''}
     <div style="display:flex;gap:8px;align-items:center">
-      <button class="primary" data-p="toggle" style="min-width:52px">▶</button>
-      <button class="ghost" data-p="stop">■</button>
+      <button class="primary" data-p="toggle" style="min-width:52px">${icon('play',18)}</button>
+      <button class="ghost" data-p="stop">${icon('stop',16)}</button>
       ${canAyah && rec.perSurah ? `<button class="ghost" data-p="mode" data-mode="ayah" style="font-size:.78rem">آية آية</button>
       <button class="ghost" data-p="mode" data-mode="surah" style="font-size:.78rem">السورة</button>` : `<span class="muted" style="font-size:.75rem">${canAyah ? 'آية آية' : 'السورة كاملة'}</span>`}
       <input type="range" data-p="seek" min="0" max="100" value="0" style="flex:1">
     </div>
-    <div class="muted" style="font-size:.72rem;margin-top:6px">${rec.perAyah ? 'هذا القارئ متاح آية آية: زر «تلاوة» عند أي آية يشغّل الآية وحدها ويتوقف عند نهايتها، والإبراز يتبع الآية أثناء التلاوة. لا يتوفر في هذا المصدر توقيت كلمة بكلمة، فلا نُبرز الكلمات.' : 'هذا القارئ متاح سورة كاملة فقط، ولا توقيتات آيات منشورة له، فلا يمكن تشغيل آية وحدها. اختر قارئًا مكتوب قبله ★ للاستماع آية آية.'}<br>التلاوة تحتاج إنترنت؛ النص والطبقات الأخرى تعمل بلا نت.</div>
+    <div class="muted" style="font-size:.72rem;margin-top:6px">${rec.perAyah ? 'هذا القارئ متاح آية آية: زر «تلاوة» عند أي آية يشغّل الآية وحدها ويتوقف عند نهايتها، والإبراز يتبع الآية أثناء التلاوة. لا يتوفر في هذا المصدر توقيت كلمة بكلمة، فلا نُبرز الكلمات.' : 'هذا القارئ متاح سورة كاملة فقط، ولا توقيتات آيات منشورة له، فلا يمكن تشغيل آية وحدها. اختر قارئًا مكتوب عليه «تلاوة آية آية» للاستماع آية آية.'}<br>التلاوة تحتاج إنترنت؛ النص والطبقات الأخرى تعمل بلا نت.</div>
   </div>`;
 }
 
@@ -496,8 +529,8 @@ function recPanelHTML(riwaya, surah, ayah) {
   return `<div class="card" style="padding:12px">
     <div class="muted" style="font-size:.8rem">تسجيل بصوتك لهذه الآية (يُحفظ على جهازك فقط)</div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-      <button class="primary" id="recStart">● بدء التسجيل</button>
-      <button class="ghost" id="recStop" disabled>■ إيقاف</button>
+      <button class="primary" id="recStart">${icon('rec',12)} بدء التسجيل</button>
+      <button class="ghost" id="recStop" disabled>${icon('stop',12)} إيقاف</button>
     </div>
     <div id="recList" style="margin-top:10px">${list.length ? list.map((r) => `
       <div class="row"><div class="muted" style="font-size:.8rem">${new Date(r.ts).toLocaleString('ar-EG')}</div>
@@ -595,14 +628,14 @@ function viewHome() {
         <div class="muted">بعد ${fmtDur(np.mins)} · ${st.city}</div>` : ''}
     </div>
     <div class="grid">
-      <button class="tile" data-go="qiraat"><b>۩</b>الروايات العشر</button>
-      <button class="tile" data-go="prayer"><b>☾</b>مواقيت الصلاة</button>
+      <button class="tile" data-go="qiraat"><b class="ico">${icon('book',24)}</b>الروايات العشر</button>
+      <button class="tile" data-go="prayer"><b class="ico">${icon('moon',24)}</b>مواقيت الصلاة</button>
       <button class="tile" data-go="qibla"><b class="ico"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.9 8.1 13.5 13.5 8.1 15.9 10.5 10.5Z" fill="currentColor"/></svg></b>القبلة</button>
-      <button class="tile" data-go="adhkar"><b>❁</b>الأذكار</button>
-      <button class="tile" data-go="tasbih"><b>◎</b>التسبيح</button>
-      <button class="tile" data-go="notes"><b>✎</b>ملاحظاتي</button>
-      <button class="tile" data-go="lessons"><b>▶</b>دروس القراءات</button>
-      <button class="tile" data-go="hajj"><b>🕋</b>الحج والعمرة</button>
+      <button class="tile" data-go="adhkar"><b class="ico">${icon('dhikr',24)}</b>الأذكار</button>
+      <button class="tile" data-go="tasbih"><b class="ico">${icon('tasbih',24)}</b>التسبيح</button>
+      <button class="tile" data-go="notes"><b class="ico">${icon('note',24)}</b>ملاحظاتي</button>
+      <button class="tile" data-go="lessons"><b class="ico">${icon('play',24)}</b>دروس القراءات</button>
+      <button class="tile" data-go="hajj"><b class="ico">${icon('kaaba',24)}</b>الحج والعمرة</button>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>عن التطبيق</h2>
@@ -664,7 +697,7 @@ function viewRiwaya() {
         <button data-t="usul">الأصول</button>
         <button data-t="tahrirat">التحريرات</button>
       </div>
-      ${r.hasText ? '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="ghost" id="tasmeeBtn">🎧 وضع التسميع</button><button class="ghost" id="mushafBtn">📖 عرض المصحف (صفحات)</button></div>' : ''}
+      ${r.hasText ? '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="ghost" id="tasmeeBtn">' + icon('headphones', 15) + ' وضع التسميع</button><button class="ghost" id="mushafBtn">' + icon('bookOpen', 15) + ' عرض المصحف (صفحات)</button></div>' : ''}
       <div id="rtab"></div>
     </div>
     ${playerBarHTML()}`;
@@ -793,8 +826,8 @@ async function viewReader() {
           <button data-layer="irab" data-a="${a.n}">الإعراب</button>
           <button data-layer="similar" data-a="${a.n}">المتشابهات</button>
           <button data-layer="farsh" data-a="${a.n}">القراءات</button>
-          <button data-play="${a.n}" title="${rec && rec.perAyah ? 'تشغيل هذه الآية وحدها' : 'هذا القارئ سورة كاملة فقط'}">▶ تلاوة</button>
-          <button data-layer="note" data-a="${a.n}">✎ ملاحظة</button>
+          <button data-play="${a.n}" title="${rec && rec.perAyah ? 'تشغيل هذه الآية وحدها' : 'هذا القارئ سورة كاملة فقط'}">${icon('play',13)} تلاوة</button>
+          <button data-layer="note" data-a="${a.n}">${icon('note',13)} ملاحظة</button>
         </div>
       </div>`).join('')}`;
   appEl.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', (ev) => {
@@ -975,7 +1008,7 @@ function viewQibla() {
       <div class="q-wrap">
         <div class="q-dial" id="qDial">
           <span class="q-lbl q-n">ش</span><span class="q-lbl q-e">ق</span><span class="q-lbl q-s">ج</span><span class="q-lbl q-w">غ</span>
-          <div class="q-needle" id="qNeedle"><div class="q-arrow"></div><div class="q-kaaba">🕋</div></div>
+          <div class="q-needle" id="qNeedle"><div class="q-arrow"></div><div class="q-kaaba">${icon('kaaba',17)}</div></div>
         </div>
       </div>
       <div id="qStatus" class="muted" style="text-align:center;margin-top:6px">جارٍ تجربة بوصلة الجهاز…</div>
@@ -1185,7 +1218,7 @@ function viewNotes() {
       <button class="ghost" data-redel="${r.id}">حذف</button></div></div>`).join('')}</div>` : '';
   const all = notesAll().slice().sort((a, b) => b.ts - a.ts);
   if (!all.length) {
-    appEl.innerHTML = recBlock + `<div class="note">لا توجد ملاحظات بعد. افتح آية من أي رواية ثم «✎ ملاحظة».</div>`;
+    appEl.innerHTML = recBlock + `<div class="note">لا توجد ملاحظات بعد. افتح آية من أي رواية ثم اضغط «ملاحظة».</div>`;
     bindRecList();
     return;
   }
@@ -1289,7 +1322,7 @@ async function viewTasmeeSession() {
           <div class="txt" style="${shown ? '' : 'filter:blur(7px);user-select:none'}">${shown ? a.t : a.t.replace(/[^\s]/g, '•')} <span class="num">${a.n}</span></div>
           <div class="acts">
             ${shown ? '' : `<button data-reveal="${i}">اكشف الآية</button>`}
-            ${SR_OK && !shown ? `<button data-listen="${i}">🎤 سمّع</button>` : ''}
+            ${SR_OK && !shown ? `<button data-listen="${i}">${icon('mic',13)} سمّع</button>` : ''}
             <button data-mistake="${i}">${isMistake ? 'إزالة وسم الخطأ' : 'وسم خطأ'}</button>
             <button data-layer2="tafsir" data-a="${a.n}">التفسير</button>
           </div>
@@ -1351,7 +1384,7 @@ async function viewLessons() {
           <div>${v.label}</div>
           <div class="muted" style="font-size:.75rem">${v.channel} · ${v.dur}</div>
         </div>
-        <button class="ghost" data-play="${v.id}">▶</button>
+        <button class="ghost" data-play="${v.id}">${icon('play',14)}</button>
       </div>`).join('')}
     </div>`).join('');
   appEl.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', (ev) => {
@@ -1371,7 +1404,7 @@ function openVideo(id, title) {
     document.body.appendChild(ov);
   }
   ov.innerHTML = `<div class="video-box">
-    <div class="video-head"><strong>${title}</strong><button id="videoClose" class="icon-btn">✕</button></div>
+    <div class="video-head"><strong>${title}</strong><button id="videoClose" class="icon-btn">${icon('close',16)}</button></div>
     <div class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${title}"
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
       allowfullscreen referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>
@@ -1465,9 +1498,9 @@ async function viewMushaf() {
   });
   appEl.innerHTML = `
     <div class="m-bar">
-      <button class="ghost" id="mPrev">‹ السابقة</button>
+      <button class="ghost" id="mPrev">${icon('chevronRight',14)} السابقة</button>
       <span class="muted">صفحة ${arNum(page)} من ${arNum(q.page_count)}</span>
-      <button class="ghost" id="mNext">التالية ›</button>
+      <button class="ghost" id="mNext">التالية ${icon('chevronLeft',14)}</button>
     </div>
     <div class="m-page ${r.key === 'warsh' ? 'font-warsh' : ''}">${html.join('')}
       <div class="m-page-foot">${arNum(page)}</div>
@@ -1527,7 +1560,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 22;
+const APP_VERSION = 23;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
@@ -1538,7 +1571,7 @@ function showUpdateBanner(text, onClick, kind) {
     document.body.appendChild(b);
   }
   b.className = 'update-bar' + (kind === 'sw' ? ' sw' : '');
-  b.innerHTML = `<span>${text}</span><button id="updGo">${kind === 'sw' ? 'إعادة تحميل' : 'تنزيل'}</button><button id="updX" aria-label="إغلاق">✕</button>`;
+  b.innerHTML = `<span>${text}</span><button id="updGo">${kind === 'sw' ? 'إعادة تحميل' : 'تنزيل'}</button><button id="updX" aria-label="إغلاق">${icon('close',14)}</button>`;
   b.classList.add('show');
   b.querySelector('#updGo').addEventListener('click', onClick);
   b.querySelector('#updX').addEventListener('click', () => b.classList.remove('show'));

@@ -150,3 +150,9 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .tab.active .ico svg{stroke-width:2}
 .tile .ico{display:block;margin-bottom:6px;line-height:0;color:var(--green)}
 .tile .ico svg{width:24px;height:24px;display:block}
+
+/* كل الأيقونات صارت SVG داخل الصفحة، فلا تعتمد على خطوط الجهاز */
+.icon-btn svg{width:20px;height:20px;display:block}
+button svg{vertical-align:middle}
+button:has(svg) svg{margin-inline-end:4px}
+.icon-btn:has(svg) svg, .tab .ico svg, .tile .ico svg{margin-inline-end:0}
