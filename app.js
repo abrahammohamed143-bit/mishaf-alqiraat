@@ -840,6 +840,7 @@ async function viewReader() {
     audioState = { riwaya: r.rawisKey, surah: sn, mode: pos ? pos.mode : defMode, ayah: pos ? pos.ayah : 1, reciter: rec, playing: false, single: false };
   }
   appEl.innerHTML = `
+    <div id="rBadge" class="r-badge">صفحة ${arNum((surah.ayahs[0] || {}).p || 1)}</div>
     ${playerBarHTML()}
     ${pos ? `<div class="muted" style="font-size:.78rem;margin:-4px 0 8px">آخر موضع: ${pos.mode === 'ayah' ? 'الآية ' + pos.ayah : 'السورة'} · <button class="ghost" id="resume" style="padding:2px 8px;font-size:.75rem">متابعة</button></div>` : ''}
     ${sn !== 1 && sn !== 9 ? `<div class="bismillah">${q.bismillah}</div>` : ''}
@@ -887,6 +888,52 @@ async function viewReader() {
   });
   bindPlayer(appEl);
   if (audioState.playing) updatePlayerBar();
+
+  // صفحات السورة بالترتيب: كل صفحة وأول آية فيها
+  const pages = [];
+  surah.ayahs.forEach((a) => { const p = a.p || 1; if (!pages.length || pages[pages.length - 1].p !== p) pages.push({ p: p, a: a.n }); });
+  const badge = appEl.querySelector('#rBadge');
+  const currentPage = () => {
+    let cur = pages.length ? pages[0].p : 1;
+    for (const ay of appEl.querySelectorAll('.ayah')) {
+      const r2 = ay.getBoundingClientRect();
+      if (r2.top >= -30) { const n = Number(ay.dataset.a); const found = surah.ayahs.find((x) => x.n === n); if (found) cur = found.p || cur; break; }
+    }
+    return cur;
+  };
+  const goPageInSurah = (dir) => {
+    const cur = currentPage();
+    const i = pages.findIndex((x) => x.p === cur);
+    const j = dir === 'next' ? i + 1 : i - 1;
+    if (j < 0 || j >= pages.length) { showToast(dir === 'next' ? 'آخر صفحة في السورة' : 'أول صفحة في السورة'); return; }
+    const target = appEl.querySelector('.ayah[data-a="' + pages[j].a + '"]');
+    if (target) target.scrollIntoView({ block: 'start' });
+    if (badge) badge.textContent = 'صفحة ' + arNum(pages[j].p);
+    LS.set('rpos:' + r.rawisKey + ':' + sn, pages[j].a);
+  };
+  attachSwipe(appEl, { next: () => goPageInSurah('next'), prev: () => goPageInSurah('prev') });
+  if (badge) {
+    let tick = null;
+    const onScroll = () => {
+      if (tick) return;
+      tick = setTimeout(() => {
+        tick = null;
+        const cp = currentPage();
+        badge.textContent = 'صفحة ' + arNum(cp);
+        let topAyah = null;
+        for (const ay of appEl.querySelectorAll('.ayah')) {
+          if (ay.getBoundingClientRect().top >= -30) { topAyah = Number(ay.dataset.a); break; }
+        }
+        if (topAyah) LS.set('rpos:' + r.rawisKey + ':' + sn, topAyah);
+      }, 250);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+  }
+  const savedAyah = Number(LS.get('rpos:' + r.rawisKey + ':' + sn, 0));
+  if (savedAyah > 1) {
+    const t = appEl.querySelector('.ayah[data-a="' + savedAyah + '"]');
+    if (t) setTimeout(() => t.scrollIntoView({ block: 'start' }), 60);
+  }
 }
 
 function hafsNumber(ayah) {
@@ -1202,6 +1249,48 @@ function viewSettings() {
       else showToast('أنت على أحدث نسخة');
     } catch (e) { showToast('تعذّر التحقق الآن'); }
   });
+}
+
+/* ============================ التقليب باللمس ============================ */
+function attachSwipe(el, handlers) {
+  if (!el) return;
+  let sx = 0, sy = 0, dx = 0, dy = 0, active = false, decided = '', t0 = 0;
+  const TH = 55;
+  const start = (x, y) => { sx = x; sy = y; dx = 0; dy = 0; active = true; decided = ''; t0 = Date.now(); el.classList.add('swiping'); };
+  const move = (x, y, ev) => {
+    if (!active) return;
+    dx = x - sx; dy = y - sy;
+    if (!decided) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      decided = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+      if (decided === 'y') { active = false; el.classList.remove('swiping'); el.style.transform = ''; el.style.opacity = ''; return; }
+    }
+    if (decided === 'x') {
+      if (ev && ev.cancelable) ev.preventDefault();
+      const lim = Math.max(-90, Math.min(90, dx));
+      el.style.transform = 'translateX(' + lim + 'px)';
+      el.style.opacity = String(1 - Math.min(0.3, Math.abs(lim) / 300));
+    }
+  };
+  const end = () => {
+    if (!active) { el.style.transform = ''; el.style.opacity = ''; return; }
+    active = false;
+    el.classList.remove('swiping');
+    el.style.transform = ''; el.style.opacity = '';
+    const passed = Math.abs(dx) > TH || (Math.abs(dx) > 26 && Date.now() - t0 < 260);
+    if (decided === 'x' && passed) {
+      // في المصحف العربي التالي على الشمال: السحب لليمين يقلب للصفحة التالية
+      if (dx > 0) handlers.next(); else handlers.prev();
+    }
+  };
+  el.addEventListener('touchstart', (e) => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  el.addEventListener('touchmove', (e) => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
+  let down = false;
+  el.addEventListener('mousedown', (e) => { if (e.button === 0) { down = true; start(e.clientX, e.clientY); } });
+  window.addEventListener('mousemove', (e) => { if (down) move(e.clientX, e.clientY, null); });
+  window.addEventListener('mouseup', () => { if (down) { down = false; end(); } });
 }
 
 /* ============================ أدوات البحث والكلمة ============================ */
@@ -1893,14 +1982,31 @@ async function viewMushaf() {
       <button class="ghost" id="mSurah">${icon('list',14)} السور</button>
       <button class="ghost" id="mRiwaya">${icon('book',14)} ${r.name}</button>
     </div>
+    <div id="mWrap" class="m-wrap">
     <div class="m-page ${r.key === 'warsh' ? 'font-warsh' : ''}" style="font-size:${mushafFont()}rem">${html.join('')}
       <div class="m-page-foot">${arNum(page)}</div>
+    </div>
     </div>
     <div class="muted" style="font-size:.75rem;text-align:center;margin:8px 0">
       حدود الصفحات وأرقامها من طبعة المصدر (${q.name} — ${q.page_count} صفحة). الآيات المظلَّلة فيها قراءة مختلفة مسجّلة في المصدر؛ اضغط عليها لعرض الأوجه في الهامش.
     </div>`;
-  appEl.querySelector('#mPrev').addEventListener('click', () => { S.mushafPage = Math.max(1, page - 1); S.mushafFocus = null; render('mushaf', { skipPush: true }); });
-  appEl.querySelector('#mNext').addEventListener('click', () => { S.mushafPage = Math.min(q.page_count, page + 1); S.mushafFocus = null; render('mushaf', { skipPush: true }); });
+  const goPage = (p, dir) => {
+    const np = Math.max(1, Math.min(q.page_count, p));
+    if (np === page) { showToast(dir === 'next' ? 'آخر صفحة في المصحف' : 'أول صفحة في المصحف'); return; }
+    S.mushafPage = np; S.mushafFocus = null; S.mushafTurn = dir;
+    render('mushaf', { skipPush: true });
+  };
+  appEl.querySelector('#mPrev').addEventListener('click', () => goPage(page - 1, 'prev'));
+  appEl.querySelector('#mNext').addEventListener('click', () => goPage(page + 1, 'next'));
+  attachSwipe(appEl.querySelector('#mWrap'), {
+    next: () => goPage(page + 1, 'next'),
+    prev: () => goPage(page - 1, 'prev'),
+  });
+  if (S.mushafTurn) {
+    const w = appEl.querySelector('#mWrap');
+    if (w) { w.classList.add(S.mushafTurn === 'next' ? 'm-turn-next' : 'm-turn-prev'); }
+    S.mushafTurn = null;
+  }
   const jumpTo = (val) => {
     const n = arToNum(val);
     if (!n) { showToast('اكتب رقم صفحة'); return; }
@@ -1998,7 +2104,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 31;
+const APP_VERSION = 32;
 
 window.addEventListener('unhandledrejection', (e) => {
   try { showToast('خطأ: ' + ((e.reason && e.reason.message) ? e.reason.message : String(e.reason))); } catch (_) {}
