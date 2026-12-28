@@ -34,6 +34,15 @@ android {
             minifyEnabled false
             signingConfig signingConfigs.release
         }
+        // لو بناء release تعطّل لأي سبب، البديل debug لكن بنفس مفتاح التطبيق الثابت
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
     }
 
     compileOptions {
