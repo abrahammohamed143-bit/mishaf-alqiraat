@@ -110,3 +110,11 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:12px 0}
 .m-num{display:inline-block;color:var(--gold);font-size:.85rem;margin:0 4px;font-family:inherit}
 .m-page-foot{text-align:center;color:var(--muted);font-size:.85rem;margin-top:14px;font-family:inherit}
 .m-word{background:rgba(176,141,63,.38);border-radius:4px;padding:0 2px;box-decoration-break:clone}
+.update-bar{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top));z-index:70;display:none;
+  align-items:center;gap:8px;background:#1f2a24;color:#fff;border-radius:14px;padding:10px 12px;font-size:.85rem;
+  box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.update-bar.show{display:flex}
+.update-bar span{flex:1}
+.update-bar button{font-family:inherit;font-size:.8rem;border:0;border-radius:10px;padding:7px 12px;cursor:pointer}
+.update-bar #updGo{background:var(--gold);color:#1f2a24;font-weight:700}
+.update-bar #updX{background:transparent;color:#cbd6cf}

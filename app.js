@@ -1342,6 +1342,62 @@ function viewSources() {
 }
 $('#srcBtn').addEventListener('click', () => nav('sources'));
 
+
+/* ============================ تحديث التطبيق ============================ */
+const APP_VERSION = 12;
+const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
+
+function showUpdateBanner(text, onClick, kind) {
+  let b = document.getElementById('updateBar');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'updateBar';
+    document.body.appendChild(b);
+  }
+  b.className = 'update-bar' + (kind === 'sw' ? ' sw' : '');
+  b.innerHTML = `<span>${text}</span><button id="updGo">${kind === 'sw' ? 'إعادة تحميل' : 'تنزيل'}</button><button id="updX" aria-label="إغلاق">✕</button>`;
+  b.classList.add('show');
+  b.querySelector('#updGo').addEventListener('click', onClick);
+  b.querySelector('#updX').addEventListener('click', () => b.classList.remove('show'));
+}
+
+async function checkAppVersion() {
+  if (!navigator.onLine) return;
+  const last = LS.get('versionCheck', 0);
+  if (Date.now() - last < 6 * 60 * 60 * 1000) return;
+  LS.set('versionCheck', Date.now());
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = await r.json();
+    if (v && Number(v.version) > APP_VERSION) {
+      showUpdateBanner('فيه تحديث جديد للتطبيق', () => { window.location.href = v.apk || APK_URL; }, 'apk');
+    }
+  } catch (e) { /* بلا نت أو الملف غير موجود: نتجاهل بهدوء */ }
+}
+
+function watchServiceWorker(reg) {
+  if (!reg) return;
+  const notify = (worker) => {
+    if (!worker) return;
+    if (navigator.serviceWorker.controller) {
+      showUpdateBanner('فيه نسخة جديدة من التطبيق — أعد التحميل لتظهر', () => {
+        worker.postMessage({ type: 'SKIP_WAITING' });
+        setTimeout(() => window.location.reload(), 300);
+      }, 'sw');
+    }
+  };
+  if (reg.waiting) notify(reg.waiting);
+  reg.addEventListener('updatefound', () => {
+    const w = reg.installing;
+    if (!w) return;
+    w.addEventListener('statechange', () => { if (w.state === 'installed') notify(w); });
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {});
+  // فحص دوري خفيف مرة كل ساعة أثناء فتح التطبيق
+  setInterval(() => { reg.update().catch(() => {}); }, 60 * 60 * 1000);
+}
+
 /* ============================ البدء ============================ */
 window.__mishaf = () => ({ src: A.src, paused: A.paused, t: A.currentTime, dur: A.duration, err: A.error && A.error.code, state: audioState });
 
@@ -1360,7 +1416,8 @@ window.__mishaf = () => ({ src: A.src, paused: A.paused, t: A.currentTime, dur: 
     }));
   }
   render('home');
+  checkAppVersion();
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(watchServiceWorker).catch(() => {});
   }
 })();
