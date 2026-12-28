@@ -510,7 +510,7 @@ function render(view, opts) {
   window.scrollTo(0, 0);
   const f = {
     home: viewHome, qiraat: viewQiraat, riwaya: viewRiwaya, reader: viewReader,
-    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons,
+    prayer: viewPrayer, adhkar: viewAdhkar, tasbih: viewTasbih, sources: viewSources, notes: viewNotes, tasmee: viewTasmee, tasmeeSession: viewTasmeeSession, lessons: viewLessons, hajj: viewHajj,
   }[view];
   if (!f) return;
   f(opts || {});
@@ -542,6 +542,7 @@ function viewHome() {
       <button class="tile" data-go="tasbih"><b>◎</b>التسبيح</button>
       <button class="tile" data-go="notes"><b>✎</b>ملاحظاتي</button>
       <button class="tile" data-go="lessons"><b>▶</b>دروس القراءات</button>
+      <button class="tile" data-go="hajj"><b>🕋</b>الحج والعمرة</button>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>عن التطبيق</h2>
@@ -1200,6 +1201,40 @@ function closeVideo() {
   if (!ov) return;
   ov.classList.remove('show');
   ov.innerHTML = '';
+}
+
+
+/* ============================ الحج والعمرة ============================ */
+async function viewHajj() {
+  setTitle('الحج والعمرة');
+  appEl.innerHTML = '<div class="spinner">…</div>';
+  let d;
+  try { d = await getJSON('data/hajj.json'); } catch (e) { appEl.innerHTML = '<div class="note">تعذّر تحميل القسم.</div>'; return; }
+  const srcName = (id) => (d.sources.find((x) => x.id === id) || {}).name || id;
+  appEl.innerHTML = `<div class="note" style="margin-bottom:12px">${d.note}</div>` +
+    d.sections.map((sec, i) => `
+      <div class="card">
+        <h2 class="hajj-head" data-sec="${i}" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer">
+          <span>${sec.title}</span><span class="muted">${sec.items.length}</span>
+        </h2>
+        <div class="hajj-body ${i === 0 ? '' : 'hidden'}">
+          ${sec.items.map((it) => `
+            <div class="hajj-item">
+              ${it.label ? `<div class="muted" style="font-size:.72rem">${it.label}</div>` : ''}
+              <div class="hajj-txt">${it.t}</div>
+              ${it.q ? `<div class="hajj-q">${it.q}</div>` : ''}
+              ${it.dispute ? `<div class="muted" style="font-size:.75rem;color:#8a6a3a">مسألة خلافية: ${it.d || 'نبّه المصدر على الخلاف فيها.'}</div>` : ''}
+              <div class="muted" style="font-size:.72rem">المصدر: ${srcName(it.src)}</div>
+            </div>`).join('')}
+        </div>
+      </div>`).join('') +
+    `<div class="card"><h2>المصادر</h2>${d.sources.map((s) => `<div class="row" style="align-items:flex-start">
+      <div><div>${s.name}</div><div class="muted" style="font-size:.75rem">${s.note || ''}</div>
+      <div class="muted" style="font-size:.72rem;word-break:break-all">${s.url}</div></div></div>`).join('')}</div>`;
+  appEl.querySelectorAll('.hajj-head').forEach((h) => h.addEventListener('click', () => {
+    const body = h.nextElementSibling;
+    body.classList.toggle('hidden');
+  }));
 }
 
 /* ============================ المصادر ============================ */
