@@ -591,7 +591,7 @@ backBtn.addEventListener('click', back);
 
 document.querySelectorAll('.tab').forEach((b) => {
   b.addEventListener('click', () => {
-    S.stack = []; S.riwaya = null; S.surah = null;
+    S.stack = [];
     document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
     b.classList.add('active');
     render(b.dataset.tab);
@@ -687,6 +687,23 @@ function viewQiraat() {
 function mushafKeyFor(name) {
   const map = { 'مصحف حفص': 'hafs', 'مصحف ورش': 'warsh', 'مصحف قالون': 'qalun', 'مصحف شعبة': 'shubah', 'مصحف الدوري': 'duri', 'مصحف السوسي': 'susi', 'مصحف البزي': 'bazzi', 'مصحف قنبل': 'qunbul' };
   return map[name] || null;
+}
+
+// لا يُترك المستخدم في طريق مسدود: لو مفيش رواية لها نص، نفتح حفص بهدوء ونقول اسمه في العنوان
+function ensureRiwaya() {
+  const cur = S.riwaya;
+  if (cur && cur.hasText && cur.key) return cur;
+  let pick = { key: 'hafs', name: 'حفص عن عاصم', rawisKey: 'حفص عن عاصم', hasText: true, qiraa: 'عاصم' };
+  if (S.catalog) {
+    for (const q of S.catalog.qiraat) {
+      for (const rw of q.rawis) {
+        const k = rw.has_text ? mushafKeyFor(rw.mushaf_key) : null;
+        if (k && rw.name === 'حفص') pick = { key: k, name: rw.name + ' عن ' + q.short_name, rawisKey: rw.name + ' عن ' + q.short_name, hasText: true, qiraa: q.short_name };
+      }
+    }
+  }
+  S.riwaya = pick;
+  return pick;
 }
 
 function viewRiwaya() {
@@ -807,6 +824,7 @@ async function showFarshSurah(sn, box) {
 
 /* ============================ القارئ ============================ */
 async function viewReader() {
+  ensureRiwaya();
   const r = S.riwaya, sn = S.surah;
   const q = await loadQuran(r.key);
   const surah = q.surahs.find((s) => s.n === sn);
@@ -1104,7 +1122,7 @@ async function viewFihris() {
   const go = (val) => {
     const n = arToNum(val);
     if (!n) { showToast('اكتب رقم صفحة'); return; }
-    if (!r || !r.hasText) { showToast('اختر رواية لها نص أولًا'); return; }
+    ensureRiwaya();
     const total = q ? q.page_count : 604;
     const p2 = Math.max(1, Math.min(total, n));
     S.mushafPage = p2; S.mushafFocus = null; nav('mushaf');
@@ -1120,7 +1138,7 @@ async function viewFihris() {
     });
   });
   appEl.querySelectorAll('.frow').forEach((el) => el.addEventListener('click', () => {
-    if (!r || !r.hasText) { showToast('اختر رواية لها نص أولًا'); return; }
+    ensureRiwaya();
     S.surah = Number(el.dataset.s); nav('reader');
   }));
 }
@@ -1260,9 +1278,8 @@ function searchAyahs(q, val) {
 }
 
 async function viewSearch() {
-  const r = S.riwaya;
+  const r = ensureRiwaya();
   setTitle('بحث عن آية');
-  if (!r || !r.hasText) { appEl.innerHTML = '<div class="note">افتح رواية أولًا حتى يكون للبحث نص.</div>'; return; }
   appEl.innerHTML = '<div class="card"><div class="muted" style="font-size:.8rem;margin-bottom:8px">اكتب كلمات من الآية، أو السورة ورقم الآية مثل «2:255» أو «البقرة 255». البحث في نص ' + r.name + ' داخل الآية الواحدة.</div>' +
     '<div style="display:flex;gap:8px"><input id="qIn" placeholder="…" style="flex:1;font-family:inherit;font-size:.95rem;padding:9px;border:1px solid var(--line);border-radius:10px"><button class="primary" id="qGo">ابحث</button></div>' +
     '<div id="qOut" style="margin-top:10px"></div></div>';
@@ -1286,7 +1303,7 @@ async function viewSearch() {
   appEl.querySelector('#qIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
   const openHit = (el) => {
     if (!el) return;
-    if (!S.riwaya || !S.riwaya.key) { showToast('اختر رواية لها نص من «القراءات» أولًا'); return; }
+    ensureRiwaya();
     S.mushafPage = Number(el.getAttribute('data-page')) || 1;
     S.mushafFocus = { s: Number(el.getAttribute('data-s')), a: Number(el.getAttribute('data-a')) };
     nav('mushaf');
@@ -1644,7 +1661,7 @@ function matchRatio(spoken, verse) {
 
 function viewTasmee() {
   setTitle('التسميع');
-  if (!S.riwaya || !S.riwaya.hasText) { appEl.innerHTML = '<div class="note">اختر رواية لها نص أولًا.</div>'; return; }
+  ensureRiwaya();
   loadQuran(S.riwaya.key).then((q) => {
     appEl.innerHTML = `<div class="card"><h2>${S.riwaya.name}</h2>
       <div class="muted">يُخفى النص، وتُسمّع من حفظك. الكشف اليدوي هو الأساس، والتعرّف على الصوت مساعد عند توفره.</div></div>
@@ -1870,6 +1887,7 @@ async function viewMushaf() {
       <button class="ghost" id="mGo">انتقال إلى صفحة</button>
       <button class="ghost" id="mSearchBtn">بحث عن آية</button>
       <button class="ghost" id="mMark">${icon('bookmark',14)} علامة على الصفحة</button>
+      <button class="ghost" id="mRiwaya">${icon('book',14)} ${r.name}</button>
     </div>
     <div class="m-page ${r.key === 'warsh' ? 'font-warsh' : ''}" style="font-size:${mushafFont()}rem">${html.join('')}
       <div class="m-page-foot">${arNum(page)}</div>
@@ -1891,6 +1909,8 @@ async function viewMushaf() {
   appEl.querySelector('#mGo').addEventListener('click', () => jumpTo(jEl.value));
   jEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') jumpTo(jEl.value); });
   appEl.querySelector('#mSearchBtn').addEventListener('click', () => nav('search'));
+  const rwBtn = appEl.querySelector('#mRiwaya');
+  if (rwBtn) rwBtn.addEventListener('click', () => nav('qiraat'));
   appEl.querySelector('#mMark').addEventListener('click', () => {
     const on = markToggle({ rawisKey: r.rawisKey, name: r.name, qiraa: r.qiraa, page: page, s: 0, a: 0, ts: Date.now() });
     showToast(on ? 'أُضيفت الصفحة ' + arNum(page) + ' إلى العلامات' : 'أُزيلت العلامة');
@@ -1955,7 +1975,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 28;
+const APP_VERSION = 29;
 
 window.addEventListener('unhandledrejection', (e) => {
   try { showToast('خطأ: ' + ((e.reason && e.reason.message) ? e.reason.message : String(e.reason))); } catch (_) {}
