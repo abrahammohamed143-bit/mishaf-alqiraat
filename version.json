@@ -1,5 +1,5 @@
 {
- "version": 23,
+ "version": 24,
  "apk": "https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk",
- "notes": "نسخة ٢٣: كل أيقونات التطبيق صارت رسومًا داخل الصفحة (SVG) بدل رموز وإيموجي تعتمد على خط الجهاز."
+ "notes": "نسخة ٢٤: أيقونة الروايات صارت مصحفًا مفتوحًا بدل شكل كان يشبه المربعين."
 }

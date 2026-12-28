@@ -206,7 +206,7 @@ function gregDate() {
 /* ===== أيقونات مرسومة داخل الصفحة (SVG) — لا تعتمد على أي خط في الجهاز ===== */
 const ICON_PATHS = {
   home: 'M3.2 11 12 3.4 20.8 11M5.6 9.6V20h12.8V9.6',
-  book: 'M4.2 4.5h6.3v15H4.2zM13.5 4.5h6.3v15h-6.3z',
+  book: 'M12 5.6C10 4.4 7.4 4.1 4.2 4.1v14.2c3.2 0 5.8.3 7.8 1.5 2-1.2 4.6-1.5 7.8-1.5V4.1c-3.2 0-5.8.3-7.8 1.5zM12 5.6v14.2',
   moon: 'M15.4 3.2a9 9 0 1 0 5.4 12.4A7.6 7.6 0 0 1 15.4 3.2z',
   dhikr: 'M12 3.4l2.3 5.1 5.5.6-4.1 3.7 1.1 5.4L12 15.6l-4.8 2.6 1.1-5.4-4.1-3.7 5.5-.6z',
   tasbih: 'M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8zM12 10.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z',
@@ -1560,7 +1560,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 23;
+const APP_VERSION = 24;
 const APK_URL = 'https://github.com/abrahammohamed143-bit/mishaf-alqiraat/releases/latest/download/mishaf-qiraat.apk';
 
 function showUpdateBanner(text, onClick, kind) {
