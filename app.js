@@ -1835,8 +1835,7 @@ const AR_DIGITS = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
 function arNum(n) { return String(n).split('').map((d) => AR_DIGITS[+d] || d).join(''); }
 
 async function viewMushaf() {
-  const r = S.riwaya;
-  if (!r || !r.hasText) { appEl.innerHTML = '<div class="note">لا يوجد نص مصحف رقمي لهذه الرواية، فلا يمكن عرض صفحاتها.</div>'; return; }
+  const r = ensureRiwaya();
   let q;
   try { q = await loadQuran(r.key); } catch (e) {
     appEl.innerHTML = '<div class="note">تعذّر تحميل نص المصحف (' + (e && e.message ? e.message : 'خطأ') + '). تأكد من أن التطبيق مكتمل التحميل ثم أعد المحاولة.</div>';
@@ -1999,7 +1998,7 @@ $('#srcBtn').addEventListener('click', () => nav('sources'));
 
 
 /* ============================ تحديث التطبيق ============================ */
-const APP_VERSION = 30;
+const APP_VERSION = 31;
 
 window.addEventListener('unhandledrejection', (e) => {
   try { showToast('خطأ: ' + ((e.reason && e.reason.message) ? e.reason.message : String(e.reason))); } catch (_) {}
